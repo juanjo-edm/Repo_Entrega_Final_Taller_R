@@ -103,27 +103,28 @@ Repo_Entrega_Final_Taller_R/
 │       ├── README.md                         # Diccionario de datos y objetos S3 (.rds)
 │       ├── 01_delitos/                       # Conteo mensual de hurtos (delitos_localidad_mensual.parquet)
 │       ├── 02_poblacion/                     # Panel mensual y tasas/100k (panel_delitos_poblacion_mensual.parquet)
-│       ├── 03_noticias/                      # Corpus depurado (noticias_procesadas.parquet: 3.916 notas, 993 objetivo)
+│       ├── 03_noticias/                      # Corpus depurado (noticias_procesadas.parquet: 3.916 notas, 975 objetivo)
 │       ├── sentometrics_pipeline.rds         # Bundle S3 único de sentometrics (corpus objetivo, 36 series y Elastic Net)
 │       ├── panel_consolidado_localidad_anual.parquet  # Fusión anual de tasas delictivas y sentimiento objetivo
-│       ├── clusters_localidades_kmeans.parquet        # Asignaciones de clústeres K-means (K* = 3)
+│       ├── clusters_localidades_kmeans.parquet        # Asignaciones de clústeres K-means de hurtos (K* = 3)
+│       ├── clusters_sentimiento_kmeans.parquet        # Clústeres de sentimiento puro y contraste ARI/Fisher/Mantel
 │       └── datos_consolidados_shiny.rds               # Insumo consolidado para la aplicación Shiny
 │
 ├── output/                                   # Resultados generados, guías de estudio y entregables
-│   ├── tables/                               # 8 tablas CSV (K-Means, sensibilidad, descriptivos y DAI)
-│   ├── figures/                              # Figuras exploratorias (figura1..9) y K-Means (kmeans_*.png)
+│   ├── tables/                               # 11 tablas CSV (K-Means, sensibilidad, contraste tono, descriptivos y DAI)
+│   ├── figures/                              # 17 figuras PNG (exploratorias, K-Means, mapa contraste tono y capturas Shiny)
 │   ├── guia_estudio/                         # Guías de estudio (Metodología, Presentación, Documento Final y Shiny)
 │   │   ├── README.md                         # Índice y ruta recomendada por integrante
-│   │   ├── 01_metodologia_sustentacion/      # Guía metodológica robustecida + 20 Q&A (.qmd/.pdf)
+│   │   ├── 01_metodologia_sustentacion/      # Guía metodológica robustecida + 21 Q&A (.qmd/.pdf)
 │   │   ├── 02_presentacion_plenaria/         # Libreto de 15 min (6 integrantes) + rúbrica v2 (.qmd/.pdf)
 │   │   ├── 03_documento_final/               # Auditoría de criterios C1–C7 y consistencia numérica (.qmd/.pdf)
-│   │   └── 04_aplicacion_shiny/              # Arquitectura describe-design (.md) + guía demo 75 s (.qmd/.pdf)
+│   │   └── 04_aplicacion_shiny/              # Arquitectura describe-design (.md) + guía demo 60 s (.qmd/.pdf)
 │   └── entregas/                             # Entregables académicos de Grupo 3 + checklist maestro
 │       ├── README.md                         # Checklist completo de qué entregar, fechas y formatos
 │       ├── 01_primera_entrega/               # Propuesta (QMD/HTML/PDF), copia evaluada y respuestas
 │       ├── 02_coevaluacion_grupo_1/          # Guion y plantilla Word (.docx) de 4 min (mié 18 nov)
-│       ├── 03_presentacion_plenaria/         # Plantilla PowerPoint (.pptx) de 15 min (mié 25 nov)
-│       └── 04_documento_final/               # Plantillas Quarto (.qmd/.pdf) y Word (.docx) máx. 5 págs + Anexos
+│       ├── 03_presentacion_plenaria/         # Deck PowerPoint (.pptx) y PDF (12 diapositivas · mié 25 nov)
+│       └── 04_documento_final/               # Documento Final Quarto (.qmd/.pdf) y Word (.docx) 5 págs + Anexos
 │
 ├── scripts/                                  # Código en R
 │   ├── README.md                             # Explicación del pipeline
@@ -136,10 +137,11 @@ Repo_Entrega_Final_Taller_R/
 │   │   ├── 01_delitos/                       # Procesamiento de delitos SIEDCO
 │   │   ├── 02_poblacion/                     # Procesamiento demográfico y cálculo mensual de tasas
 │   │   └── 03_noticias/                      # Limpieza de texto y depuración DAI
-│   ├── 03_analisis_sentometrics.R            # Pipeline completo sentometrics (corpus 993 docs, 36 series, Elastic Net -> sentometrics_pipeline.rds)
+│   ├── 03_analisis_sentometrics.R            # Pipeline completo sentometrics (corpus 975 docs, 36 series, Elastic Net -> sentometrics_pipeline.rds)
 │   ├── 04_clustering_kmeans.R                # Clustering K-means (K* = 3) y sensibilidad Tidymodels
 │   ├── 05_export_insumos_shiny.R             # Empaquetado de artefactos para Shiny
-│   └── 06_descriptivos_corpus.R              # Estadísticos descriptivos del corpus (corpus_summarize)
+│   ├── 06_descriptivos_corpus.R              # Estadísticos descriptivos del corpus (corpus_summarize)
+│   └── 07_clustering_sentimiento.R           # Clustering de sentimiento puro (K = 3) y contraste ARI/Fisher/Mantel
 │
 ├── notebook/                                 # Cuadernos metodológicos en Quarto
 │   ├── README.md                             # Instrucciones para compilar y guía de cuadernos
@@ -181,9 +183,10 @@ Abre el archivo [`Repo_Entrega_Final_Taller_R.Rproj`](Repo_Entrega_Final_Taller_
 ```r
 paquetes <- c(
   "here", "conflicted", "arrow", "readr", "dplyr", "tidyr", "stringr",
-  "stringi", "data.table", "ggplot2", "plotly", "sentometrics", "syuzhet",
-  "glmnet", "cluster", "tidymodels", "mclust", "sf", "shiny", "bslib",
-  "DT", "leaflet", "httr", "jsonlite", "rvest", "xml2", "glue", "lubridate"
+  "stringi", "data.table", "ggplot2", "ggrepel", "patchwork", "plotly",
+  "sentometrics", "syuzhet", "glmnet", "cluster", "tidymodels", "mclust",
+  "sf", "shiny", "bslib", "DT", "leaflet", "httr", "jsonlite", "rvest",
+  "xml2", "glue", "lubridate"
 )
 install.packages(setdiff(paquetes, rownames(installed.packages())))
 ```

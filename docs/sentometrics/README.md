@@ -42,7 +42,7 @@ Todo el flujo de `sentometrics` se compila en `scripts/03_analisis_sentometrics.
 
 | Fase | Función Principal | Clase S3 Devuelta | Ubicación en `.rds` | Responsable |
 | :--- | :--- | :--- | :--- | :--- |
-| **1. Corpus** | `sento_corpus()` | `sento_corpus`, `corpus` | `sentometrics_pipeline.rds$corpus_sento` (`993` docs objetivo, `6` features) | Juan José |
+| **1. Corpus** | `sento_corpus()` | `sento_corpus`, `corpus` | `sentometrics_pipeline.rds$corpus_sento` (`975` docs objetivo, `6` features) | Juan José |
 | **2. Léxicos** | `sento_lexicons()` | `sento_lexicons`, `list` | `sentometrics_pipeline.rds$lexicons_es` | Juan José |
 | **2. Puntuaciones** | `compute_sentiment()` | `sentiment`, `data.table` | `sentometrics_pipeline.rds$sentiment_scores` (`how = "proportionalPol"`) | Juan José |
 | **2. Noticias Pico** | `peakdocs()` | `list` / `data.table` | `sentometrics_pipeline.rds$peak_docs` | Sergio |
@@ -126,7 +126,7 @@ Extrae del objeto `sentiment` los documentos con las puntuaciones más altas (`t
 #### `ctr_agg(howWithin, howDocs, howTime, by, lag, ...)`
 Define la función de control con los hiperparámetros que gobiernan la agregación en tres niveles: dentro del texto ($\omega$), entre textos ($\theta$) y en el tiempo ($b$).
 
-* **Configuración parsimoniosa del equipo (`36` series sobre `993` noticias objetivo):**
+* **Configuración parsimoniosa del equipo (`36` series sobre `975` noticias objetivo):**
   * `howWithin = "proportionalPol"`: Normalización por palabras emotivas reales.
   * `howDocs = "proportional"`: Pondera las noticias del mes según su extensión en palabras, asignando mayor representatividad a reportajes de fondo que a notas breves.
   * `howTime = c("linear", "exponential", "beta")`: Modela exactamente **3 curvas representativas** de memoria en una ventana móvil de 6 meses: decrecimiento `linear` uniforme, exponencial con `alphasExp = 0.5` (olvido rápido) y curva tipo joroba Beta con `aBeta = 2` y `bBeta = 2` (eco mediático en meses intermedios).
@@ -174,7 +174,7 @@ Configura la estimación del modelo predictivo.
 * **Parámetros utilizados en `scripts/03_analisis_sentometrics.R`:**
   * `model = "gaussian"`: Familia lineal gaussiana con penalización Elastic Net ($L_1$ y $L_2$; Zou y Hastie, 2005) vía `glmnet`.
   * `type = "BIC"`: Calibración de los hiperparámetros $(\alpha^*, \lambda^*)$ mediante el Criterio de Información Bayesiano (BIC), más parsimonioso que CV con $N = 51$ meses efectivos.
-  * `alphas = c(0.2, 0.5, 0.8)`: Rejilla de búsqueda para el balance entre Ridge ($\alpha = 0$) y LASSO ($\alpha = 1$). El óptimo seleccionado por BIC resulta en $\alpha^* = 0.8$ ($\lambda^* = 0.3341$, $21/36$ series activas, $R^2_{\text{in-sample}} = 0.8455$; en validación *out-of-sample* con `do.iter = TRUE, nSample = 30`, $\text{RMSE}_{\text{OOS}} = 24.347$ frente a $34.713$ en AR(1), $-29.9\%$).
+  * `alphas = c(0.2, 0.5, 0.8)`: Rejilla de búsqueda para el balance entre Ridge ($\alpha = 0$) y LASSO ($\alpha = 1$). El óptimo seleccionado por BIC resulta en $\alpha^* = 0.2$ ($\lambda^* = 0.1724$, `32/36` series activas, $R^2_{\text{in-sample}} = 0.8975$; en validación *out-of-sample* con `do.iter = TRUE, nSample = 30`, $\text{RMSE}_{\text{OOS}} = 29.56$ frente a $34.713$ en AR(1), $-14.8\%$).
   * `h = 1`: Horizonte de pronóstico a un mes hacia adelante ($y_{t+1}$ en función de $s_t$), evaluando capacidad predictiva adelantada sin contemporaneidad.
   * `do.iter = FALSE`: Estimación conjunta sobre el panel completo (también se evalúa el comparativo contemporáneo $h = 0$).
 

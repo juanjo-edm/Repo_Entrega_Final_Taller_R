@@ -27,8 +27,12 @@ flowchart TD
         P2 --> C["03_analisis_sentometrics.R"]
         P3 --> C
         P2 --> K["04_clustering_kmeans.R"]
+        K --> CS["07_clustering_sentimiento.R"]
+        C --> CS
+        C --> D["06_descriptivos_corpus.R"]
         C --> E["05_export_insumos_shiny.R"]
         K --> E
+        CS --> E
         E --> F["app/ (Aplicación Shiny)"]
     end
 ```
@@ -43,20 +47,23 @@ flowchart TD
 2. **Procesamiento y Transformación ([`scripts/02_procesamiento/`](02_procesamiento/README.md)):**
    * [`01_delitos/procesamiento_delitos.R`](02_procesamiento/01_delitos/procesamiento_delitos.R): Estructuración del panel mensual de delitos SIEDCO 2022–sep. 2026 (`data/processed/01_delitos/delitos_localidad_mensual.parquet`, `1.083` filas).
    * [`02_poblacion/procesamiento_poblacion.R`](02_procesamiento/02_poblacion/procesamiento_poblacion.R): Agregación demográfica y cálculo de tasas mensuales por 100k hab (`data/processed/02_poblacion/panel_delitos_poblacion_mensual.parquet`).
-   * [`03_noticias/procesamiento_noticias.R`](02_procesamiento/03_noticias/procesamiento_noticias.R): Limpieza NLP del cuerpo editorial y clasificación jerárquica SDSCJ sobre el corpus completo (`data/processed/03_noticias/noticias_procesadas.parquet`, `3.916` notas).
+   * [`03_noticias/procesamiento_noticias.R`](02_procesamiento/03_noticias/procesamiento_noticias.R): Limpieza NLP del cuerpo editorial y clasificación jerárquica SDSCJ sobre el corpus completo (`data/processed/03_noticias/noticias_procesadas.parquet`, `3.916` notas), protegiendo `output/tables/muestra_validacion_manual_dai.csv` ya auditada (`77,4 %` global / `91,1 %` en modalidades objetivo).
 
 3. **Agrupamiento Territorial ($K$-Means) y Sensibilidad Tidymodels:**
    * [`04_clustering_kmeans.R`](04_clustering_kmeans.R): Anualiza las tasas mensuales de SIEDCO, estandariza en $Z$-scores, evalúa silueta e inercia ($K = 2 \dots 6$), clasifica las 19 localidades en $K^* = 3$ perfiles (*Residencial y Periférico* `13`, *Céntrico e Institucional* `5`, *Comercial y Automotor* `1`: Los Mártires), ejecuta análisis de sensibilidad con `{tidymodels}`/`{recipes}` (Min-Max, Robusto, Log+Z, PCA 2D) y modelos alternativos (PAM Euclidiana/Manhattan, AGNES Ward.D2, GMM) exportando `clusters_localidades_kmeans.parquet` y cuatro tablas CSV en `output/tables/`.
 
 4. **Pipeline Completo de Sentimiento (`sentometrics` — Corpus objetivo y diseño de `36` series):**
-   * [`03_analisis_sentometrics.R`](03_analisis_sentometrics.R): Filtra el corpus a las **`993` noticias objetivo** de las 3 modalidades SIEDCO (*Hurto a personas*, *Hurto a residencias* y *Hurto de motocicletas*), construye `sento_corpus` con `6` covariables binarias sin guiones (`c_centro`, `c_comercial`, `c_residencial`, `tema_hurto_personas`, `tema_hurto_residencias`, `tema_hurto_motos`), integra los léxicos `nrc_es` y `crimen_es` con modificadores de valencia, calcula puntajes documentales (`how = "proportionalPol"`), extrae noticias extremas (`peakdocs()`), construye las **`36` series mensuales** (`2 × 6 × 3`, esquemas `linear`, `exponential0.5`, `beta22` con `lag = 6`), calcula el índice global y `peakdates()`, estima Elastic Net (`BIC`, `h = 1`) contra la tasa mensual real observada en `SIEDCO.csv`, consolida todo en un único archivo `data/processed/sentometrics_pipeline.rds` y actualiza `panel_consolidado_localidad_anual.parquet`.
+   * [`03_analisis_sentometrics.R`](03_analisis_sentometrics.R): Filtra el corpus a las **`975` noticias objetivo** de las 3 modalidades SIEDCO (*Hurto a personas* `750`, *Hurto a residencias* `141` y *Hurto de motocicletas* `84`), construye `sento_corpus` con deduplicación entre título/resumen/cuerpo y `6` covariables binarias sin guiones (`c_centro`, `c_comercial`, `c_residencial`, `tema_hurto_personas`, `tema_hurto_residencias`, `tema_hurto_motos`), integra los léxicos `nrc_es` y `crimen_es` con modificadores de valencia, calcula puntajes documentales (`how = "proportionalPol"`), extrae noticias extremas (`peakdocs()`), construye las **`36` series mensuales** (`2 × 6 × 3`, esquemas `linear`, `exponential0.5`, `beta22` con `lag = 6`), calcula el índice global y `peakdates()`, estima Elastic Net (`BIC`, `h = 1`) contra la tasa mensual real observada en `SIEDCO.csv`, consolida todo en un único archivo `data/processed/sentometrics_pipeline.rds` y actualiza `panel_consolidado_localidad_anual.parquet` (conservando `NA` de sentimiento cuando `noticias_conteo == 0`).
 
 5. **Estadísticos Descriptivos del Corpus (`T-08`):**
    * [`06_descriptivos_corpus.R`](06_descriptivos_corpus.R): Lee `sentometrics_pipeline.rds` y `noticias_procesadas.parquet`, genera las figuras `figura3` a `figura9` en `output/figures/` (con facetas legibles de las `6` covariables objetivo en `figura9`) y exporta `output/tables/tabla_descriptivos_corpus.csv`.
 
-6. **Exportación de Insumos para Shiny y Orquestación:**
-   * [`05_export_insumos_shiny.R`](05_export_insumos_shiny.R): Empaqueta indicadores, clústeres, los objetos `sentometrics` y las geometrías poligonales (`EPSG:4326`) en `data/processed/datos_consolidados_shiny.rds`.
-   * [`master.R`](master.R): Script maestro que ejecuta en orden secuencial todos los módulos anteriores desde una sesión limpia.
+6. **Clustering Territorial de Sentimiento vs. Hurtos (`sentometrics` puro):**
+   * [`07_clustering_sentimiento.R`](07_clustering_sentimiento.R): Evalúa clústeres `K-Means` (`Z-score` con `{recipes}`) sobre sentimiento puro (`nrc_es`, `crimen_es`, `%` neg.) frente a los perfiles SIEDCO mediante `ARI`, `NMI`, prueba exacta de Fisher y prueba de Mantel (`9.999` permutaciones), más control por tasas de cobertura de prensa por habitante; exporta `data/processed/clusters_sentimiento_kmeans.parquet`, tres tablas CSV y `output/figures/kmeans_mapa_hurto_vs_sentimiento.png`.
+
+7. **Exportación de Insumos para Shiny y Orquestación:**
+   * [`05_export_insumos_shiny.R`](05_export_insumos_shiny.R): Empaqueta indicadores, clústeres de hurtos y sentimiento, objetos `sentometrics` y geometrías poligonales (`EPSG:4326`) en `data/processed/datos_consolidados_shiny.rds`.
+   * [`master.R`](master.R): Script maestro que ejecuta en orden secuencial los `7` pasos anteriores desde una sesión limpia.
 
 ---
 

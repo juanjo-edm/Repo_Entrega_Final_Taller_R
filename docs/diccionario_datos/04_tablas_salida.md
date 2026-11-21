@@ -78,11 +78,11 @@ tabla_desc <- readr::read_csv(
 | :--- | :---: | :---: | :--- | :--- | :--- |
 | `año` | `numeric` | No nula (`0 NA`) | `2022`, `2023`, `2024`, `2025`, `2026` | Agrupación por `año` | Año calendario de publicación (`2026` truncado a septiembre). |
 | `noticias` | `numeric` | No nula (`0 NA`) | `448`, `534`, `870`, `994`, `1.070` (`total = 3.916`) | `dplyr::n()` | Número total de artículos recopilados en el año. |
-| `noticias_3mod` | `numeric` | No nula (`0 NA`) | `112`, `119`, `211`, `269`, `282` (`total = 993`) | `sum(es_objetivo_3mod)` | Noticias pertenecientes a las 3 modalidades objetivo (`Hurto a personas`, `Hurto a residencias`, `Hurto de motocicletas`). |
+| `noticias_3mod` | `numeric` | No nula (`0 NA`) | `111`, `119`, `208`, `262`, `275` (`total = 975`) | `sum(es_objetivo_3mod)` | Noticias pertenecientes a las 3 modalidades objetivo (`Hurto a personas`, `Hurto a residencias`, `Hurto de motocicletas`). |
 | `localidades` | `numeric` | No nula (`0 NA`) | `19` (constante) | `n_distinct(localidad)` | Número de localidades urbanas cubiertas en el año (cobertura completa 19/19 en todos los años). |
-| `media_palabras` | `numeric` | No nula (`0 NA`) | `18,7` (`2026`) a `433,2` (`2025`) | `round(mean(palabras_cuerpo), 1)` | Promedio anual de palabras en el cuerpo limpio de la noticia. |
-| `mediana_palabras` | `numeric` | No nula (`0 NA`) | `18` (`2026`) a `411` (`2024`) | `median(palabras_cuerpo)` | Mediana anual de palabras en `cuerpo`. |
-| `sentimiento_prom` | `numeric` | No nula (`0 NA`) | `[-0,4269, -0,1492]` | `round(mean(sentimiento_score), 4)` | Promedio anual del índice compuesto de sentimiento sobre el corpus objetivo. |
+| `media_palabras` | `numeric` | No nula (`0 NA`) | `18,7` (`2026`) a `430,3` (`2023`) | `round(mean(palabras_cuerpo), 1)` | Promedio anual de palabras en el cuerpo limpio de la noticia. |
+| `mediana_palabras` | `numeric` | No nula (`0 NA`) | `18` (`2026`) a `431,5` (`2024`) | `median(palabras_cuerpo)` | Mediana anual de palabras en `cuerpo`. |
+| `sentimiento_prom` | `numeric` | No nula (`0 NA`) | `[-0,4254, -0,1583]` | `round(mean(sentimiento_score), 4)` | Promedio anual del índice compuesto de sentimiento sobre el corpus objetivo. |
 
 ---
 
@@ -147,7 +147,7 @@ conteo_dai <- readr::read_csv(
 * **Propósito y uso:** Instrumento de control de calidad (*human-in-the-loop*) diseñado para auditar manualmente la precisión de las reglas de clasificación temática `delito_sdscj` / `modalidad_dai` sobre una muestra estratificada de artículos.
 * **Linaje:** Generado por [`scripts/02_procesamiento/03_noticias/procesamiento_noticias.R`](../../scripts/02_procesamiento/03_noticias/procesamiento_noticias.R).
 
-> **Sobre las columnas nulas:** `validacion_correcta` y `categoria_correcta` tienen **`195 NA`** de manera intencional porque se exportan como plantillas en blanco para ser diligenciadas por el evaluador durante la auditoría manual.
+> **Auditoría completada (`H-05b`):** `validacion_correcta` y `categoria_correcta` contienen **`0 NA`** al quedar diligenciadas manualmente (`151/195 = 77,4 %` global y `41/45 = 91,1 %` en las tres modalidades objetivo). Al re-ejecutar `procesamiento_noticias.R`, un guardia automático verifica estas anotaciones para no sobreescribir la auditoría.
 
 ```r
 muestra_val <- readr::read_csv(
@@ -166,8 +166,8 @@ muestra_val <- readr::read_csv(
 | `delito_sdscj` | `character` | No nula (`0 NA`) | `13` clases DAI + `"No DAI"` | Clasificación asignada automáticamente que se somete a validación. |
 | `modalidad_dai` | `character` | No nula (`0 NA`) | `19` subcategorías muestreadas | Modalidad granular asignada por las reglas jerárquicas. |
 | `campo_clasificacion` | `character` | No nula (`0 NA`) | `"titulo"`, `"resumen"`, `"cuerpo"` | Campo donde se activó la regla de clasificación. |
-| `validacion_correcta` | `logical` | Totalmente nula (`195 NA`) | Intencionalmente vacío (`NA`) | Columna reservada para registrar `TRUE`/`FALSE` (o `1`/`0`) sobre si la clasificación es correcta. |
-| `categoria_correcta` | `logical` | Totalmente nula (`195 NA`) | Intencionalmente vacío (`NA`) | Columna reservada para anotar la categoría corregida en caso de desacuerdo (leída como `logical` por estar vacía). |
+| `validacion_correcta` | `character` | No nula (`0 NA`) | `"Sí"` (`151`) / `"No"` (`44`) | Resultado de auditoría manual (`77,4 %` global; `91,1 %` en modalidades objetivo). |
+| `categoria_correcta` | `character` | No nula (`0 NA`) | Etiqueta `delito_sdscj` corregida | Categoría correcta validada tras revisar titular, resumen y cuerpo completo. |
 
 ---
 
@@ -248,7 +248,7 @@ muestra_val <- readr::read_csv(
   * `output/tables/tabla_clustering_sentimiento_perfiles.csv` (`19 × 33`)
   * `output/tables/tabla_contraste_clusters_hurto_sentimiento.csv` (`8 × 13`)
   * `output/tables/tabla_contingencia_hurto_vs_sentimiento.csv` (`3 × 5`)
-* **Propósito y uso:** Documentan el agrupamiento `K-Means` (`Z-score`, `{recipes}`, `nstart = 50`, cero circularidad) sobre el sentimiento puro de `sentometrics` (`sent_nrc`, `sent_crimen`, `prop_neg`) y su contraste multivariado frente a los clústeres de hurtos SIEDCO ($K^* = 3$) mediante `ARI`, `NMI`, prueba exacta de Fisher y prueba de Mantel (`9.999` permutaciones), incluyendo el control de tasas de cobertura per cápita (`ARI = +0,555`, $p = 0,0029$) frente a la independencia estadística del tono puro (`ARI = -0,103`, $p = 0,8076$, Mantel $r = -0,025$).
+* **Propósito y uso:** Documentan el agrupamiento `K-Means` (`Z-score`, `{recipes}`, `nstart = 50`, cero circularidad) sobre el sentimiento puro de `sentometrics` (`sent_nrc`, `sent_crimen`, `prop_neg`) y su contraste multivariado frente a los clústeres de hurtos SIEDCO ($K^* = 3$) mediante `ARI`, `NMI`, prueba exacta de Fisher y prueba de Mantel (`9.999` permutaciones), incluyendo el control de tasas de cobertura per cápita (`ARI = +0,352`, $p = 0,0150$) frente a la independencia estadística del tono puro (`ARI = -0,077`, $p = 1,0000$, Mantel $r = +0,0165$).
 * **Linaje:** Generados por [`scripts/07_clustering_sentimiento.R`](../../scripts/07_clustering_sentimiento.R); consumidos por [`scripts/05_export_insumos_shiny.R`](../../scripts/05_export_insumos_shiny.R), [`notebook/metodologia/02_modelado_clustering_sentometrics.qmd`](../../notebook/metodologia/02_modelado_clustering_sentometrics.qmd) (Sección 6.7) y [`output/entregas/04_documento_final/documento_final_grupo_3.qmd`](../../output/entregas/04_documento_final/documento_final_grupo_3.qmd) (Anexo Tabla 6).
 
 ---

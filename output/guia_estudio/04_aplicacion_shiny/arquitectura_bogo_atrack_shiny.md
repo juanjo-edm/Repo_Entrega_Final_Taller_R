@@ -14,7 +14,7 @@ La característica arquitectónica central es el **desacoplamiento total entre c
 flowchart TD
     M["scripts/master.R (Pipeline offline reproducible)"] --> P1["data/processed/sentometrics_pipeline.rds"]
     M --> G["data/raw/delitos/localidades_bogota_raw.geojson"]
-    M --> PA["panel_consolidado_localidad_anual.parquet y clusters_localidades_kmeans.parquet"]
+    M --> PA["panel_consolidado_localidad_anual.parquet, clusters_localidades_kmeans.parquet y clusters_sentimiento_kmeans.parquet"]
     P1 --> E["scripts/05_export_insumos_shiny.R (Empaquetado y st_simplify)"]
     G --> E
     PA --> E

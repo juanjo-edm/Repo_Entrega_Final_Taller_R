@@ -23,11 +23,12 @@ data/
     ├── 02_poblacion/
     │   └── panel_delitos_poblacion_mensual.parquet # Panel mensual delitos + población + tasas/100k (1.083 × 13)
     ├── 03_noticias/
-    │   └── noticias_procesadas.parquet            # Corpus depurado (3.916 filas; 993 en es_objetivo_3mod)
-    ├── sentometrics_pipeline.rds                  # Bundle consolidado S3: corpus (993 docs, 6 features), 36 series, índice y Elastic Net
+    │   └── noticias_procesadas.parquet            # Corpus depurado (3.916 filas; 975 en es_objetivo_3mod)
+    ├── sentometrics_pipeline.rds                  # Bundle consolidado S3: corpus (975 docs, 6 features), 36 series, índice y Elastic Net
     ├── panel_consolidado_localidad_anual.parquet  # Fusión anual de tasas y sentimiento objetivo (95 × 20)
-    ├── clusters_localidades_kmeans.parquet        # Perfiles espaciales K-Means (K* = 3; 13 / 5 / 1)
-    └── datos_consolidados_shiny.rds               # Insumo empaquetado para app/app.R
+    ├── clusters_localidades_kmeans.parquet        # Perfiles espaciales K-Means de hurtos (K* = 3; 13 / 5 / 1)
+    ├── clusters_sentimiento_kmeans.parquet        # Clústeres de sentimiento puro y contraste ARI/Fisher/Mantel (19 × 33)
+    └── datos_consolidados_shiny.rds               # Insumo empaquetado para app/app.R (14 componentes)
 ```
 
 Para consultar la definición campo por campo, llaves primarias y linaje completo de cada tabla o artefacto `.rds`, consulte el [**Diccionario de Datos (`docs/diccionario_datos/`)**](../docs/diccionario_datos/README.md) y [`data/processed/README.md`](processed/README.md).

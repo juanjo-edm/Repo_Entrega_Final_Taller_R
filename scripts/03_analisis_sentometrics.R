@@ -95,8 +95,20 @@ df_base_corpus <- df_noticias_modelo |>
     date  = as.Date(fecha),
     texts = str_squish(paste(
       coalesce(titulo, ""),
-      coalesce(resumen, ""),
-      str_sub(coalesce(cuerpo, ""), 1, 800),
+      if_else(
+        coalesce(resumen, "") == "" |
+          str_starts(
+            str_to_lower(str_squish(coalesce(resumen, ""))),
+            stringr::fixed(str_to_lower(str_sub(str_squish(coalesce(titulo, "")), 1, 35)))
+          ),
+        "",
+        coalesce(resumen, "")
+      ),
+      if_else(
+        coalesce(cuerpo, "") == coalesce(resumen, ""),
+        "",
+        str_sub(coalesce(cuerpo, ""), 1, 800)
+      ),
       sep = ". "
     )),
     # 3 features de clústeres K-Means (partición exhaustiva y excluyente)
@@ -304,7 +316,7 @@ attr(sentiment_scores, "comparacion_metodologica") <- list(
 
 message("✔ [T-10] Puntajes de sentimiento calculados en memoria (how = 'proportionalPol').")
 
-## 3.4 Enriquecimiento del dataset objetivo (993 docs) y actualización de noticias_procesadas.parquet ----
+## 3.4 Enriquecimiento del dataset objetivo (975 docs) y actualización de noticias_procesadas.parquet ----
 df_noticias_enriquecida <- df_noticias_modelo |>
   select(-any_of(c(
     "id", "word_count", "score_nrc_es", "score_crimen_es",
@@ -333,8 +345,20 @@ df_corpus_aux_3916 <- df_noticias |>
     date  = as.Date(fecha),
     texts = str_squish(paste(
       coalesce(titulo, ""),
-      coalesce(resumen, ""),
-      str_sub(coalesce(cuerpo, ""), 1, 800),
+      if_else(
+        coalesce(resumen, "") == "" |
+          str_starts(
+            str_to_lower(str_squish(coalesce(resumen, ""))),
+            stringr::fixed(str_to_lower(str_sub(str_squish(coalesce(titulo, "")), 1, 35)))
+          ),
+        "",
+        coalesce(resumen, "")
+      ),
+      if_else(
+        coalesce(cuerpo, "") == coalesce(resumen, ""),
+        "",
+        str_sub(coalesce(cuerpo, ""), 1, 800)
+      ),
       sep = ". "
     )),
     todas = 1.0
@@ -383,7 +407,7 @@ df_noticias_completo <- df_noticias |>
 arrow::write_parquet(df_noticias_completo, archivo_noticias)
 message("✔ noticias_procesadas.parquet actualizado en disco (", nrow(df_noticias_completo), " recopiladas; ", sum(df_noticias_completo$es_objetivo_3mod), " de las 3 modalidades objetivo).")
 
-# Extracción oficial con peakdocs() sobre las 993 noticias objetivo (T-11)
+# Extracción oficial con peakdocs() sobre las 975 noticias objetivo (T-11)
 ids_peak_both <- sentometrics::peakdocs(sentiment_scores, n = 25, type = "both")
 ids_peak_neg  <- sentometrics::peakdocs(sentiment_scores, n = 25, type = "neg")
 ids_peak_pos  <- sentometrics::peakdocs(sentiment_scores, n = 25, type = "pos")
@@ -744,19 +768,17 @@ noticias_agg <- df_noticias_enriquecida |>
   )
 
 ## 6.2 Fusión con el panel delictivo y demográfico oficial ----
+# Blindaje H-07: imputar 0 solo en conteos cuando no hay noticias; preservar NA
+# en métricas de sentimiento para no confundir ausencia de prensa con tono neutro.
 panel_consolidado <- panel_delitos |>
   left_join(noticias_agg, by = c("localidad", "año")) |>
   mutate(
-    noticias_conteo      = replace_na(noticias_conteo, 0L),
-    noticias_dai_conteo  = replace_na(noticias_dai_conteo, 0L),
-    sentimiento_promedio = replace_na(sentimiento_promedio, 0),
-    sentimiento_nrc      = replace_na(sentimiento_nrc, 0),
-    sentimiento_crimen   = replace_na(sentimiento_crimen, 0),
-    sentimiento_mediana  = replace_na(sentimiento_mediana, 0),
-    prop_negativas       = replace_na(prop_negativas, 0),
-    prop_positivas       = replace_na(prop_positivas, 0),
-    prop_neutras         = replace_na(prop_neutras, 0)
+    noticias_conteo     = replace_na(noticias_conteo, 0L),
+    noticias_dai_conteo = replace_na(noticias_dai_conteo, 0L)
   )
+
+n_celdas_sin_prensa <- sum(panel_consolidado$noticias_conteo == 0L)
+message("ℹ Celdas localidad-año con 0 noticias objetivo: ", n_celdas_sin_prensa, " de ", nrow(panel_consolidado))
 
 stopifnot(nrow(panel_consolidado) == 95)
 

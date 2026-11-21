@@ -87,7 +87,7 @@ Integramos tres fuentes públicas enlazadas mediante `codigo_localidad` y fecha 
 
 - **Registros oficiales SIEDCO (SDSCJ):** el archivo `SIEDCO.csv` contiene `376.185` filas agrupadas por mes, hecho, localidad y atributos administrativos; al filtrar las tres modalidades objetivo y sumar la variable `CANTIDAD` se consolidan `684.007` hechos denunciados (`627.299` hurto a personas, `32.408` a residencias y `24.300` de motocicletas) en un panel balanceado de `1.083` registros (`19` localidades $\times$ `57` meses).
 - **Proyecciones demográficas (SDS) y cartografía WGS84:** permiten normalizar denuncias y noticias por cada `100.000` habitantes residentes. En el panel anual (`n = 95`), el corte parcial de 2026 promedia `2.210,5` hurtos totales por 100k habitantes frente a `3.517,1` en los cuatro años completos (`2022–2025`, `n = 76`), por lo que toda comparación interanual separa ambos horizontes.
-- **Prensa digital (Google News RSS):** se descargaron artículos mediante consultas booleanas por localidad con filtros anti-homonimia (*Santa Fe* fútbol, *Bosa* Italia, *San Cristóbal* Venezuela, *Antonio Nariño* universidad). Tras limpiar HTML y validar hitos barriales (`confianza_geografica = "Alta"` en `532` de `3.916` notas y en `131` de las `993` objetivo), aplicamos una **deduplicación dual** por enlace canónico y titular normalizado que asigna cada artículo a una única localidad (`0` enlaces o titulares repetidos entre localidades), evitando el doble conteo en notas multi-territoriales. Clasificamos las `3.916` notas bajo la taxonomía oficial SDSCJ y restringimos `sentometrics` al subconjunto comparable de `993` noticias objetivo (`736` personas, `141` residencias y `116` motocicletas).
+- **Prensa digital (Google News RSS):** se descargaron artículos mediante consultas booleanas por localidad con filtros anti-homonimia (*Santa Fe* fútbol, *Bosa* Italia, *San Cristóbal* Venezuela, *Antonio Nariño* universidad). Tras limpiar HTML y validar hitos barriales (`confianza_geografica = "Alta"` en `532` de `3.916` notas y en `129` de las `975` objetivo), aplicamos una **deduplicación dual** por enlace canónico y titular normalizado que asigna cada artículo a una única localidad (`0` enlaces o titulares repetidos entre localidades), evitando el doble conteo en notas multi-territoriales. Clasificamos las `3.916` notas bajo la taxonomía oficial SDSCJ (precisión auditada en `195` notas estratificadas: `77,4 %` global y **`91,1 %`** en las tres modalidades objetivo) y restringimos `sentometrics` al subconjunto comparable de `975` noticias objetivo (`750` personas, `141` residencias y `84` motocicletas).
 
 ```{=latex}
 \Needspace{11\baselineskip}
@@ -148,7 +148,7 @@ kable(res_eda, col.names = c("Indicador", "Media", "Mediana", "Desv. Est.", "Mí
       align = c("l", "r", "r", "r", "r", "r"))
 ```
 
-La @tbl-eda-resumen muestra la dispersión territorial de las denuncias y aclara la unidad de lectura del tono mediático: el sentimiento neto promedia `-0,255` en el panel localidad-año (`n = 95`, `76,2 %` negativas), `-0,263` sobre los `993` documentos individuales (`75,3 %` negativas, entre `67,9 %` en 2022 y `78,4 %` en 2026) y `-0,268` como media simple de las 19 localidades (@tbl-anexo-modalidades). En la @fig-ranking-tasas, Los Mártires (`9.744` anuales/100k) y La Candelaria (`8.782`) superan en más de diez veces a Usme (`761`). Esta brecha refleja tres mecanismos concurrentes: (1) el **denominador residente** frente a la población flotante diaria del centro ampliado; (2) el **subregistro diferencial de denuncias**, pues menores tasas en periferias pueden obedecer también a barreras de denuncia o desconfianza institucional; y (3) la **concentración intralocal** de delitos en corredores específicos.
+La @tbl-eda-resumen muestra la dispersión territorial de las denuncias y aclara la unidad de lectura del tono mediático: el sentimiento neto promedia `-0,262` en el panel localidad-año (`n = 95`, `76,3 %` negativas), `-0,268` sobre los `975` documentos individuales (`75,4 %` negativas, entre `65,8 %` en 2022 y `78,5 %` en 2026) y `-0,272` como media simple de las 19 localidades (@tbl-anexo-modalidades). En la @fig-ranking-tasas, Los Mártires (`9.744` anuales/100k) y La Candelaria (`8.782`) superan en más de diez veces a Usme (`761`). Esta brecha refleja tres mecanismos concurrentes: (1) el **denominador residente** frente a la población flotante diaria del centro ampliado; (2) el **subregistro diferencial de denuncias**, pues menores tasas en periferias pueden obedecer también a barreras de denuncia o desconfianza institucional; y (3) la **concentración intralocal** de delitos en corredores específicos.
 
 ![Tasa promedio anual de hurto total por 100.000 habitantes y perfil K-Means por localidad (ene. 2022 – sept. 2026)](../../../output/figures/kmeans_ranking_tasa_total.png){#fig-ranking-tasas width=68%}
 
@@ -162,7 +162,7 @@ Evaluamos cinco recetas en `{recipes}` (@tbl-anexo-escalamientos): `Min-Max [0, 
 
 ## Minería de texto (`sentometrics`) y regresión Elastic Net
 
-Sobre las `993` noticias objetivo creamos `sento_corpus()` con seis covariables binarias sin guiones (`3` clústeres `c_*` y `3` modalidades `tema_*`). Estimamos la polaridad documental con `how = "proportionalPol"` combinando `nrc_es`, el léxico local `crimen_es` (`105` términos en español con tildes y eñes como *fleteo*, *cosquilleo*, *halado*, *víctima*, *desarticulación* y *megatoma*) y `30` reglas contextuales `valenceIn` ($t \in \{1, 2, 3, 4\}$); su ordenamiento concuerda con `TF-IDF` ($r = 0{,}7285$). Para evitar sobreajuste, redujimos `364` series iniciales a $M = 36$ series mensuales (`2` léxicos $\times$ `6` covariables $\times$ `3` memorias de `lag = 6`: `linear`, `exponential0.5`, `beta22`), por debajo de las $N = 51$ observaciones mensuales efectivas. Calibramos Elastic Net (`sento_model`) por criterio BIC para predecir la tasa mensual real distrital de SIEDCO a horizonte $h = 1$, complementado con validación iterativa fuera de muestra (`do.iter = TRUE`, `nSample = 30`, `21` pronósticos OOS) frente a un *benchmark* `AR(1)`.
+Sobre las `975` noticias objetivo creamos `sento_corpus()` con seis covariables binarias sin guiones (`3` clústeres `c_*` y `3` modalidades `tema_*`). Estimamos la polaridad documental con `how = "proportionalPol"` combinando `nrc_es`, el léxico local `crimen_es` (`105` términos en español con tildes y eñes como *fleteo*, *cosquilleo*, *halado*, *víctima*, *desarticulación* y *megatoma*) y `30` reglas contextuales `valenceIn` ($t \in \{1, 2, 3, 4\}$); su ordenamiento concuerda con `TF-IDF` ($r = 0{,}6601$). Para evitar sobreajuste, redujimos `364` series iniciales a $M = 36$ series mensuales (`2` léxicos $\times$ `6` covariables $\times$ `3` memorias de `lag = 6`: `linear`, `exponential0.5`, `beta22`), por debajo de las $N = 51$ observaciones mensuales efectivas. Calibramos Elastic Net (`sento_model`) por criterio BIC para predecir la tasa mensual real distrital de SIEDCO a horizonte $h = 1$, complementado con validación iterativa fuera de muestra (`do.iter = TRUE`, `nSample = 30`, `21` pronósticos OOS) frente a un *benchmark* `AR(1)`.
 
 ## Concentración intralocal y subregistro en los registros oficiales
 
@@ -197,7 +197,7 @@ ggplot(aj, aes(x = date, y = Tasa, color = Serie, linetype = Serie)) +
                        format(round(met$reduccion_rmse_vs_ar1, 1), decimal.mark = ",")),
     x = "Mes objetivo de pronóstico (t + 1)", y = "Tasa mensual / 100k hab.",
     color = NULL, linetype = NULL,
-    caption = "Fuente: sentometrics (993 noticias objetivo, lag = 6 meses) frente a SIEDCO mensual (SDSCJ)."
+    caption = "Fuente: sentometrics (975 noticias objetivo, lag = 6 meses) frente a SIEDCO mensual (SDSCJ)."
   ) +
   theme_minimal(base_size = 8.4) +
   theme(legend.position = "bottom", plot.title = element_text(face = "bold", size = 9.5),
@@ -205,7 +205,7 @@ ggplot(aj, aes(x = date, y = Tasa, color = Serie, linetype = Serie)) +
         plot.caption = element_text(size = 7.4, color = "#64748B"))
 ```
 
-Cuatro hallazgos responden la pregunta problema. **Primero** (@fig-enet-fit), el modelo Elastic Net ($\alpha^* = 0{,}8$, $\lambda^* = 0{,}3341$) retiene `21` de `36` series y reproduce dentro de muestra el **`84,55 %`** de la varianza mensual observada ($\text{RMSE} = 11{,}57$); en validación fuera de muestra con ventana expansiva (`do.iter = TRUE`), reduce el error en **`29,9 %`** frente a un *benchmark* `AR(1)` ($\text{RMSE}_{\text{OOS}} = 24{,}35$ frente a $34{,}71$), liderado por `nrc_es--tema_hurto_personas--exponential0.5` (`+83,4`), `crimen_es--tema_hurto_personas--linear` (`+78,5`) y `nrc_es--c_residencial--linear` (`-88,2`). **Segundo** (@fig-desajuste), al comparar tasas por `100.000` habitantes existe una asociación espacial estrecha entre denuncias y noticias ($r = +0{,}845$, $\rho = +0{,}821$ en las tres modalidades; $r = +0{,}854$ en personas), pero en **volumen absoluto** de artículos la correlación cambia de signo ($r = -0{,}148$ en las `993` notas y $r = -0{,}421$ en las `3.916` totales), porque localidades populosas como Bosa (`90` notas), Suba (`79`) y Engativá (`78`) acumulan más notas brutas que La Candelaria (`21`). El chequeo sobre años completos (`2022–2025`) confirma el mismo patrón ($r = +0{,}809$ en tasas frente a $r = -0{,}067$ en conteo bruto).
+Cuatro hallazgos responden la pregunta problema. **Primero** (@fig-enet-fit), el modelo Elastic Net ($\alpha^* = 0{,}2$, $\lambda^* = 0{,}1724$) retiene `32` de `36` series y reproduce dentro de muestra el **`89,75 %`** de la varianza mensual observada ($\text{RMSE} = 9{,}45$); en validación fuera de muestra con ventana expansiva (`do.iter = TRUE`), reduce el error en **`14,8 %`** frente a un *benchmark* `AR(1)` ($\text{RMSE}_{\text{OOS}} = 29{,}56$ frente a $34{,}71$), liderado por `nrc_es--c_centro--linear` (`+174,5`), `crimen_es--c_comercial--linear` (`-147,0`) y `nrc_es--c_comercial--linear` (`-145,2`). **Segundo** (@fig-desajuste), al comparar tasas por `100.000` habitantes existe una asociación espacial estrecha entre denuncias y noticias ($r = +0{,}851$, $\rho = +0{,}821$ en las tres modalidades; $r = +0{,}846$ en personas), pero en **volumen absoluto** de artículos la correlación cambia de signo ($r = -0{,}147$ en las `975` notas y $r = -0{,}421$ en las `3.916` totales), porque localidades populosas como Bosa (`89` notas), Suba (`79`) y Engativá (`78`) acumulan más notas brutas que La Candelaria (`20`). El chequeo sobre años completos (`2022–2025`) confirma el mismo patrón ($r = +0{,}821$ en tasas frente a $r = -0{,}062$ en conteo bruto).
 
 ```{r}
 #| label: fig-desajuste
@@ -240,7 +240,7 @@ ggplot(df_long, aes(x = tasa_total_prom, y = y_val)) +
   scale_x_continuous(labels = comma_format(big.mark = ".", decimal.mark = ","),
                      expand = expansion(mult = c(0.06, 0.14))) +
   labs(x = "Tasa anual promedio de hurto total (/100k hab.)", y = "Cobertura en prensa",
-       caption = "Fuente: SIEDCO (SDSCJ), SDS y Google News filtrado a las 3 modalidades (ene. 2022 - sept. 2026). Chequeo 2022-2025: r = +0,809 (A) vs. -0,067 (B).") +
+       caption = "Fuente: SIEDCO (SDSCJ), SDS y Google News filtrado a las 3 modalidades (ene. 2022 - sept. 2026). Chequeo 2022-2025: r = +0,821 (A) vs. -0,062 (B).") +
   guides(color = guide_legend(order = 1), linetype = guide_legend(order = 2)) +
   theme_minimal(base_size = 8.2) +
   theme(legend.position = "bottom", panel.spacing = unit(1.0, "lines"),
@@ -249,20 +249,20 @@ ggplot(df_long, aes(x = tasa_total_prom, y = y_val)) +
         strip.text = element_text(face = "bold", size = 8.6, color = "#1B365D"))
 ```
 
-**Tercero**, el hurto de motocicletas exhibe la concordancia ordinal más débil ($\rho = 0{,}374$): cinco localidades periféricas (Kennedy, Ciudad Bolívar, Engativá, Bosa y Suba) concentran el `58,5 %` de las `24.300` denuncias (`14.215` casos), asociadas a la alta tenencia residencial (`~90 %` de viajes en moto en estratos 1 a 3 según SDM y ProBogotá, 2023) y al *halado* en vía pública, pero reciben baja cobertura per cápita frente a Los Mártires o Antonio Nariño. Como este delito tiene subregistro mínimo, la brecha confirma asimetría de visibilidad mediática. **Cuarto**, el sentimiento neto en hurto a personas correlaciona positivamente con la tasa ($r = +0{,}398$): Teusaquillo (`-0,402`, `90,3 %` negativas) y Tunjuelito (`-0,397`, `89,5 %` negativas) acumulan reportes de robos sin balance operativo, mientras en el centro y Suba (`-0,186`) las notas de capturas moderan el promedio. Más aún, al agrupar las `19` localidades por sentimiento puro (`nrc_es`, `crimen_es`, `%` neg.; `Z-score`, $K = 3$, silueta `0,401`, cero negativas y cero circularidad), los clústeres de tono son estadísticamente independientes de los de hurtos ($\text{ARI} = -0{,}103$, Fisher $p = 0{,}808$, Mantel $r = -0{,}025$), mientras el agrupamiento control por tasas de cobertura per cápita sí converge ($\text{ARI} = +0{,}555$, $p = 0{,}0029$, Mantel $r = +0{,}581$; @tbl-anexo-contraste-sent y @fig-anexo-contraste-mapas).
+**Tercero**, el hurto de motocicletas exhibe la concordancia ordinal más débil ($\rho = 0{,}415$): cinco localidades periféricas (Kennedy, Ciudad Bolívar, Engativá, Bosa y Suba) concentran el `58,5 %` de las `24.300` denuncias (`14.215` casos), asociadas a la alta tenencia residencial (`~90 %` de viajes en moto en estratos 1 a 3 según SDM y ProBogotá, 2023) y al *halado* en vía pública, pero reciben baja cobertura per cápita frente a Los Mártires o Antonio Nariño. Como este delito tiene subregistro mínimo, la brecha confirma asimetría de visibilidad mediática. **Cuarto**, el sentimiento neto en hurto a personas correlaciona positivamente con la tasa ($r = +0{,}421$): Teusaquillo (`-0,411`, `90,9 %` negativas) y Tunjuelito (`-0,402`, `89,5 %` negativas) acumulan reportes de robos sin balance operativo, mientras en el centro y Suba (`-0,204`) las notas de capturas moderan el promedio. Más aún, al agrupar las `19` localidades por sentimiento puro (`nrc_es`, `crimen_es`, `%` neg.; `Z-score`, $K = 3$, silueta `0,335`, cero negativas y cero circularidad), los clústeres de tono son estadísticamente independientes de los de hurtos ($\text{ARI} = -0{,}077$, Fisher $p = 1{,}000$, Mantel $r = +0{,}016$), mientras el agrupamiento control por tasas de cobertura per cápita sí converge ($\text{ARI} = +0{,}352$, $p = 0{,}0150$, Mantel $r = +0{,}605$; @tbl-anexo-contraste-sent y @fig-anexo-contraste-mapas).
 
-**Síntesis e implicaciones económicas.** El volumen de prensa acompaña la geografía del delito al normalizar por población ($r = +0{,}845$; $\text{ARI} = +0{,}555$), pero se desacopla en volumen absoluto ($r = -0{,}148$) y forma clústeres de sentimiento independientes de los hurtos ($r = +0{,}334$, $p = 0{,}163$; $\text{ARI} = -0{,}103$); la divergencia opera por visibilidad selectiva más que por endurecimiento del tono. Económicamente, leer titulares sin ajustar por población sobrestima la exposición relativa en periferias masivas; en motocicletas, la baja cobertura per cápita invisibiliza pérdidas patrimoniales de estratos 1 a 3; y la asignación policial requiere cruzar registros oficiales y cobertura en vez de seguir solo la agenda noticiosa.
+**Síntesis e implicaciones económicas.** El volumen de prensa acompaña la geografía del delito al normalizar por población ($r = +0{,}851$; $\text{ARI} = +0{,}352$), pero se desacopla en volumen absoluto ($r = -0{,}147$) y forma clústeres de sentimiento independientes de los hurtos ($r = +0{,}360$, $p = 0{,}130$; $\text{ARI} = -0{,}077$); la divergencia opera por visibilidad selectiva más que por endurecimiento del tono. Económicamente, leer titulares sin ajustar por población sobrestima la exposición relativa en periferias masivas; en motocicletas, la baja cobertura per cápita invisibiliza pérdidas patrimoniales de estratos 1 a 3; y la asignación policial requiere cruzar registros oficiales y cobertura en vez de seguir solo la agenda noticiosa.
 
 # Resultados en `Bogo-Atrack` (Shiny), Retroalimentación y Referencias
 
-El flujo íntegro se reproduce desde una sesión limpia ejecutando `scripts/master.R` (`7` etapas, incluyendo `07_clustering_sentimiento.R`) con rutas `{here}`, consolidando `sentometrics_pipeline.rds` y `datos_consolidados_shiny.rds` (`0,87 MB`). Sobre este paquete, `app/app.R` despliega **Bogo-Atrack** en seis pestañas sincronizadas (*Panorama*, *Mi localidad*, *Hurto vs. prensa*, *Clusters*, *Sentometrics y Elastic Net*, y *Datos y método*), con ámbar para SIEDCO y azul para prensa. Permite: (1) alternar mapa y `Top 5` por año y modalidad; (2) explorar los `4` cuadrantes $(\bar{X}, \bar{Y})$; (3) rotar el cubo 3D $K$-Means sincronizado con la **tabla de siluetas $S(i)$** y el módulo de **Contraste: sentimiento vs. hurtos** (mapa de tono, matriz $3 \times 3$ y `ARI`/Fisher/Mantel); y (4) auditar el ajuste *in-sample* y OOS (`-29,9 %` frente a AR(1)). La @fig-shiny-doc muestra dos vistas reales del aplicativo (respaldo en @tbl-anexo-modalidades a @tbl-anexo-contraste-sent).
+El flujo íntegro se reproduce desde una sesión limpia ejecutando `scripts/master.R` (`7` etapas, incluyendo `07_clustering_sentimiento.R`) con rutas `{here}`, consolidando `sentometrics_pipeline.rds` y `datos_consolidados_shiny.rds` (`0,87 MB`). Sobre este paquete, `app/app.R` despliega **Bogo-Atrack** en seis pestañas sincronizadas (*Panorama*, *Mi localidad*, *Hurto vs. prensa*, *Clusters*, *Sentometrics y Elastic Net*, y *Datos y método*), con ámbar para SIEDCO y azul para prensa. Permite: (1) alternar mapa y `Top 5` por año y modalidad; (2) explorar los `4` cuadrantes $(\bar{X}, \bar{Y})$; (3) rotar el cubo 3D $K$-Means sincronizado con la **tabla de siluetas $S(i)$** y el módulo de **Contraste: sentimiento vs. hurtos** (mapa de tono, matriz $3 \times 3$ y `ARI`/Fisher/Mantel); y (4) auditar el ajuste *in-sample* y OOS (`-14,8 %` frente a AR(1)). La @fig-shiny-doc muestra dos vistas reales del aplicativo (respaldo en @tbl-anexo-modalidades a @tbl-anexo-contraste-sent).
 
 ::: {#fig-shiny-doc layout="[[48, -4, 48]]"}
 ![Pestaña Panorama: mapa SIEDCO, 4 KPIs y Top 5](../../../output/figures/shiny_panorama_bogo_atrack.png){#fig-shiny-pan width=100%}
 
 ![Pestaña Clusters: tabla interactiva de siluetas S(i)](../../../output/figures/shiny_clusters_siluetas_bogo_atrack.png){#fig-shiny-sil width=100%}
 
-Resultados visuales de la aplicación Shiny `Bogo-Atrack` (`app/app.R`): vistas de `Panorama` (`-0,255` / `76,2 %`) y validación interactiva de siluetas $S(i)$ en `Clusters`.
+Resultados visuales de la aplicación Shiny `Bogo-Atrack` (`app/app.R`): vistas de `Panorama` (`-0,262` / `76,3 %`) y validación interactiva de siluetas $S(i)$ en `Clusters`.
 :::
 
 ```{r}
@@ -280,11 +280,11 @@ kable(
       "6. Storytelling: prudencia causal y cierre económico"
     ),
     `Corrección verificable incorporada en el documento final y Bogo-Atrack` = c(
-      "Corte ene. 2022 – sept. 2026 explícito, control 2022–2025 (r = +0,809) y asimetría informativa.",
+      "Corte ene. 2022 – sept. 2026 explícito, control 2022–2025 (r = +0,821) y asimetría informativa.",
       "Pregunta-hipótesis-motivación alineadas con Mastrorocco & Minale (2018), Gibbons (2004) y Restrepo & Moreno (2007).",
-      "Aclaración SIEDCO (376.185 filas -> 684.007 hechos), hitos barriales y deduplicación dual (0 duplicados).",
-      "Subsección CEDE/CESED (Mejía et al., 2015; Blattman et al., 2021), validación OOS (-29,9 % vs. AR(1)) y capturas Shiny.",
-      "Cifras unificadas por unidad (-0,255 panel / -0,263 corpus), meses en español, leyenda OLS y rótulos Tabla/Figura.",
+      "Aclaración SIEDCO (376.185 filas -> 684.007 hechos), hitos barriales, deduplicación dual y auditoría DAI (91,1 % objetivo).",
+      "Subsección CEDE/CESED (Mejía et al., 2015; Blattman et al., 2021), validación OOS (-14,8 % vs. AR(1)) y capturas Shiny.",
+      "Cifras unificadas por unidad (-0,262 panel / -0,268 corpus), meses en español, leyenda OLS y rótulos Tabla/Figura.",
       "Sin estigmatización causal; bajas tasas leídas con flotante + subregistro + hotspots; cierre conectado a los 3 canales."
     )
   )
@@ -374,7 +374,7 @@ kable(
 ::: {#fig-anexo-mapas layout="[[46, -4, 50]]"}
 ![Mapa de los tres perfiles territoriales (K-Means Z-score, K* = 3)](../../../output/figures/kmeans_mapa_clusters.png){#fig-anexo-mapa width=94%}
 
-![Evolución anual de la polaridad mediática en las 993 noticias objetivo](../../../output/figures/figura7_tono_noticias_por_anio.png){#fig-anexo-tono width=100%}
+![Evolución anual de la polaridad mediática en las 975 noticias objetivo](../../../output/figures/figura7_tono_noticias_por_anio.png){#fig-anexo-tono width=100%}
 
 Figuras complementarias de cartografía territorial y estabilidad anual de polaridad mediática (ene. 2022 – sept. 2026).
 :::
@@ -408,4 +408,4 @@ kable(
 )
 ```
 
-![Contraste espacial lado a lado: clústeres de hurtos SIEDCO (izquierda) frente a clústeres de sentimiento puro de sentometrics (derecha; K = 3, Z-score; ARI = -0,103, Fisher p = 0,808, Mantel r = -0,025)](../../../output/figures/kmeans_mapa_hurto_vs_sentimiento.png){#fig-anexo-contraste-mapas width=94%}
+![Contraste espacial lado a lado: clústeres de hurtos SIEDCO (izquierda) frente a clústeres de sentimiento puro de sentometrics (derecha; K = 3, Z-score; ARI = -0,077, Fisher p = 1,000, Mantel r = +0,016)](../../../output/figures/kmeans_mapa_hurto_vs_sentimiento.png){#fig-anexo-contraste-mapas width=94%}

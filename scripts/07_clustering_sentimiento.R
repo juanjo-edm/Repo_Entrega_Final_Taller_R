@@ -55,7 +55,7 @@ if (!dir.exists(ruta_salida_figuras)) {
 
 # 2. Carga de Insumos y Construcción del Perfil Territorial de Sentimiento ----
 
-## 2.1 Lectura de noticias enriquecidas (993 objetivo) y clústeres de hurtos ----
+## 2.1 Lectura de noticias enriquecidas (975 objetivo) y clústeres de hurtos ----
 # Los puntajes documentales score_nrc_es, score_crimen_es y sentimiento_score
 # provienen exclusivamente del texto y los léxicos de sentometrics (sin usar la
 # partición de hurtos), lo que garantiza cero circularidad al agrupar el tono.
@@ -80,7 +80,8 @@ noticias_objetivo <- read_parquet(archivo_noticias) |>
 clusters_hurto <- read_parquet(archivo_clusters_hurto)
 
 stopifnot(
-  nrow(noticias_objetivo) == 993L,
+  nrow(noticias_objetivo) > 0L,
+  length(unique(noticias_objetivo$localidad)) == 19L,
   nrow(clusters_hurto) == 19L
 )
 
@@ -339,6 +340,20 @@ evaluar_especificacion_contraste <- function(df_base, codigo, etiqueta, vars, k_
   })
 }
 
+locs_na_mod <- matriz_sentimiento_loc |>
+  filter(is.na(sent_personas) | is.na(sent_residencias) | is.na(sent_motos)) |>
+  pull(localidad)
+n_loc_mod <- nrow(matriz_sentimiento_loc) - length(locs_na_mod)
+etiqueta_e <- if (length(locs_na_mod) > 0L) {
+  sprintf(
+    "Sentimiento por 3 modalidades (%d loc., %s = NA)",
+    n_loc_mod,
+    paste(locs_na_mod, collapse = "/")
+  )
+} else {
+  sprintf("Sentimiento por 3 modalidades (%d loc. completas)", n_loc_mod)
+}
+
 tabla_contraste_clusters <- bind_rows(
   evaluar_especificacion_contraste(
     matriz_sentimiento_loc,
@@ -364,7 +379,7 @@ tabla_contraste_clusters <- bind_rows(
   evaluar_especificacion_contraste(
     matriz_sentimiento_loc,
     codigo   = "E",
-    etiqueta = "Sentimiento por 3 modalidades (18 loc., Usme = NA)",
+    etiqueta = etiqueta_e,
     vars     = c("sent_personas", "sent_residencias", "sent_motos"),
     k_eval   = c(2L, 3L)
   ),
@@ -496,6 +511,12 @@ p_mapa_hurto <- ggplot(geo_contraste) +
   ) +
   tema_mapa_contraste
 
+reparto_sent_k3 <- paste(
+  sort(as.integer(table(df_clusters_sentimiento$cluster_sent_nombre)), decreasing = TRUE),
+  collapse = " / "
+)
+fmt_dec <- function(x, d = 3L) format(round(x, d), decimal.mark = ",", nsmall = d)
+
 p_mapa_sent <- ggplot(geo_contraste) +
   geom_sf(aes(fill = cluster_sent_nombre), color = "white", linewidth = 0.35) +
   geom_label_repel(
@@ -514,8 +535,10 @@ p_mapa_sent <- ggplot(geo_contraste) +
   labs(
     title = "B. Clústeres de sentimiento (K = 3)",
     subtitle = sprintf(
-      "Silueta = %s · 0 negativas (10 / 6 / 3)",
-      format(round(fila_a3$silueta_media, 3), decimal.mark = ",")
+      "Silueta = %s · %d negativas (%s)",
+      fmt_dec(fila_a3$silueta_media, 3L),
+      as.integer(fila_a3$siluetas_negativas),
+      reparto_sent_k3
     )
   ) +
   tema_mapa_contraste
@@ -525,13 +548,16 @@ p_contraste_mapas <- (p_mapa_hurto | p_mapa_sent) +
     title = "Contraste espacial: clústeres de hurtos (SIEDCO) vs. sentimiento mediático (sentometrics)",
     subtitle = sprintf(
       "Sentimiento puro vs. hurtos: ARI = %s, Fisher p = %s, Mantel r = %s (independientes) | Control cobertura/100k: ARI = +%s (p = %s)",
-      format(round(fila_a3$ari_vs_hurtos, 3), decimal.mark = ","),
-      format(round(fila_a3$fisher_p, 3), decimal.mark = ","),
-      format(round(fila_a3$mantel_r, 3), decimal.mark = ","),
-      format(round(fila_f3$ari_vs_hurtos, 3), decimal.mark = ","),
-      format(round(fila_f3$fisher_p, 4), decimal.mark = ",")
+      fmt_dec(fila_a3$ari_vs_hurtos, 3L),
+      fmt_dec(fila_a3$fisher_p, 3L),
+      fmt_dec(fila_a3$mantel_r, 3L),
+      fmt_dec(fila_f3$ari_vs_hurtos, 3L),
+      fmt_dec(fila_f3$fisher_p, 4L)
     ),
-    caption = "Fuente: SIEDCO (SDSCJ), SDS y sentometrics (993 notas objetivo, ene. 2022 - sept. 2026). K-Means Z-score ({recipes}, nstart = 50).",
+    caption = sprintf(
+      "Fuente: SIEDCO (SDSCJ), SDS y sentometrics (%d notas objetivo, ene. 2022 - sept. 2026). K-Means Z-score ({recipes}, nstart = 50).",
+      nrow(noticias_objetivo)
+    ),
     theme = theme(
       plot.title = element_text(face = "bold", size = 12.0, hjust = 0.5, color = "#0F172A"),
       plot.subtitle = element_text(size = 8.8, hjust = 0.5, color = "#334155", margin = margin(t = 2, b = 8)),

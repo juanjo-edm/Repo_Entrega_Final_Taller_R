@@ -42,18 +42,19 @@ flowchart TD
     subgraph Capa2["Capa 2: data/processed/ (Parquet)"]
         P1["01_delitos/delitos_localidad_mensual.parquet\n(1.083 x 8)"]
         P2["02_poblacion/panel_delitos_poblacion_mensual.parquet\n(1.083 x 13)"]
-        P3["03_noticias/noticias_procesadas.parquet\n(3.916 x 42; 993 objetivo)"]
+        P3["03_noticias/noticias_procesadas.parquet\n(3.916 x 42; 975 objetivo)"]
         P4["clusters_localidades_kmeans.parquet\n(19 x 11)"]
         P5["panel_consolidado_localidad_anual.parquet\n(95 x 20)"]
+        P6["clusters_sentimiento_kmeans.parquet\n(19 x 33)"]
     end
 
     subgraph Capa3["Capa 3: data/processed/ (2 .rds consolidados)"]
-        S1["sentometrics_pipeline.rds\n(993 docs, 6 features, 36 series, Elastic Net)"]
-        S2["datos_consolidados_shiny.rds\n(Bundle de 13 componentes)"]
+        S1["sentometrics_pipeline.rds\n(975 docs, 6 features, 36 series, Elastic Net)"]
+        S2["datos_consolidados_shiny.rds\n(Bundle de 14 componentes)"]
     end
 
     subgraph Capa4["Capa 4: Consumidores y Salidas"]
-        O1["output/tables/*.csv\n(8 tablas resumen, sensibilidad y auditoría)"]
+        O1["output/tables/*.csv\n(11 tablas resumen, sensibilidad, contraste y auditoría)"]
         O2["app/app.R\n(Tablero Shiny: 6 pestañas)"]
         O3["notebook/\n(Informes Quarto PDF/HTML)"]
     end
@@ -144,18 +145,18 @@ erDiagram
     DELITOS_MENSUAL ||--|| PANEL_DELITOS_POB_MENSUAL : "codigo_localidad + fecha_mes"
     PANEL_DELITOS_POB_MENSUAL }o--|| PANEL_CONSOLIDADO : "anualizado por codigo_localidad + ano"
     CLUSTERS_KMEANS ||--o{ NOTICIAS_PROCESADAS : "localidad / cluster_id"
-    NOTICIAS_PROCESADAS }o--|| PANEL_CONSOLIDADO : "993 objetivo por localidad + ano"
+    NOTICIAS_PROCESADAS }o--|| PANEL_CONSOLIDADO : "975 objetivo por localidad + ano"
 ```
 
 ### Convención de Llaves Canónicas
 
 | Llave | Formato y dominio | Tablas donde participa | Nota de homologación |
 | :--- | :--- | :--- | :--- |
-| `codigo_localidad` | Texto de 2 dígitos con cero a la izquierda (`"01"` a `"19"`) | `delitos_localidad_mensual`, `panel_delitos_poblacion_mensual`, `clusters_localidades_kmeans`, `panel_consolidado_localidad_anual`, `geometrias` | En `SIEDCO.csv` proviene de `COD_LOCALIDAD` (`1..19`); en `localidades_bogota_raw.geojson` equivale a `CMIULOCAL`; en `poblacion_localidades_raw.parquet` proviene de `CODIGO_LOCALIDAD` (`1..19`). Se excluyen `"00"`/`0` (Bogotá), `"20"` (Sumapaz) y `"99"` (Sin Localización). |
+| `codigo_localidad` | Texto de 2 dígitos con cero a la izquierda (`"01"` a `"19"`) | `delitos_localidad_mensual`, `panel_delitos_poblacion_mensual`, `clusters_localidades_kmeans`, `clusters_sentimiento_kmeans`, `panel_consolidado_localidad_anual`, `geometrias` | En `SIEDCO.csv` proviene de `COD_LOCALIDAD` (`1..19`); en `localidades_bogota_raw.geojson` equivale a `CMIULOCAL`; en `poblacion_localidades_raw.parquet` proviene de `CODIGO_LOCALIDAD` (`1..19`). Se excluyen `"00"`/`0` (Bogotá), `"20"` (Sumapaz) y `"99"` (Sin Localización). |
 | `localidad` | Texto en Title Case con tildes oficiales (19 valores) | Todas las tablas analíticas de localidades, noticias y salida CSV | Homologa `"Candelaria"` a `"La Candelaria"` y corrige tildes faltantes (`Usaquén`, `San Cristóbal`, `Engativá`, `Fontibón`, `Los Mártires`, `Antonio Nariño`, `Ciudad Bolívar`). |
 | `localidad_slug` | Identificador ASCII en `snake_case` sin guiones (`-`) | `noticias_procesadas.parquet` | Usa `"candelaria"` para La Candelaria (definido en `localidades_canonicas` de [`procesamiento_noticias.R`](../../scripts/02_procesamiento/03_noticias/procesamiento_noticias.R)). |
 | `fecha_mes` / `año` | `Date` mensual (`2022-01-01`..`2026-09-01`) / Entero (`2022`..`2026`) | Paneles mensuales SIEDCO, paneles anuales, noticias y salida CSV | En `2026`, tanto los delitos `SIEDCO.csv` como las noticias tienen corte a **septiembre de 2026**. |
-| `id` | Texto secuencial `"doc_1"` a `"doc_3916"` (`993` con `es_objetivo_3mod == TRUE`) | `noticias_procesadas.parquet`, `sentometrics_pipeline.rds` | Asignado determinísticamente tras ordenar por `(localidad, fecha)` en `03_analisis_sentometrics.R`; `corpus_sento` filtra exactamente los `993` `id` objetivo. |
+| `id` | Texto secuencial `"doc_1"` a `"doc_3916"` (`975` con `es_objetivo_3mod == TRUE`) | `noticias_procesadas.parquet`, `sentometrics_pipeline.rds` | Asignado determinísticamente tras ordenar por `(localidad, fecha)` en `03_analisis_sentometrics.R`; `corpus_sento` filtra exactamente los `975` `id` objetivo. |
 | `date` | `Date` (`YYYY-MM-DD`) | `sentometrics_pipeline.rds` (`corpus_sento`, `sentiment_scores`, `sento_measures`, `global_index`, `attributions`) | En series mensuales corresponde al primer día del mes (`2022-06-01` a `2026-09-01`, `52` meses efectivos tras `lag = 6`). |
 | `serie_id` | `"<lexicon>--<feature>--<time>"` (`36` combinaciones) | `sentometrics_pipeline.rds` (`sento_measures`, `measures_long`, `attributions$coeficientes`) | Separador reservado `--` de `sentometrics`; exige que las `6` features (`c_*`, `tema_*`) no contengan guiones medios (`-`). |
 
@@ -172,11 +173,12 @@ erDiagram
 | `data/raw/noticias/noticias_google_news_consolidado.rds` | RDS (`tbl_df`) | `3.916 × 16` | Artículo deduplicado | `scraping_google_news.R` | Respaldo binario R idéntico al archivo Parquet anterior |
 | `data/processed/01_delitos/delitos_localidad_mensual.parquet` | Parquet | `1.083 × 8` | Localidad × Mes | `procesamiento_delitos.R` | Conteo mensual oficial SIEDCO de hurtos a personas, residencias y motos |
 | `data/processed/02_poblacion/panel_delitos_poblacion_mensual.parquet` | Parquet | `1.083 × 13` | Localidad × Mes | `procesamiento_poblacion.R` | Panel mensual con población proyectada y tasas por 100.000 hab. |
-| `data/processed/03_noticias/noticias_procesadas.parquet` | Parquet | `3.916 × 42` | Artículo (`id`) | `procesamiento_noticias.R` + `03_analisis_sentometrics.R` | Corpus depurado, clasificación oficial SDSCJ, `es_objetivo_3mod` (`993`), scores y clúster |
+| `data/processed/03_noticias/noticias_procesadas.parquet` | Parquet | `3.916 × 42` | Artículo (`id`) | `procesamiento_noticias.R` + `03_analisis_sentometrics.R` | Corpus depurado, clasificación oficial SDSCJ, `es_objetivo_3mod` (`975`), scores y clúster |
 | `data/processed/clusters_localidades_kmeans.parquet` | Parquet | `19 × 11` | Localidad | `04_clustering_kmeans.R` | Perfiles territoriales $K$-means ($K^* = 3$, partición `13 / 5 / 1`) y siluetas |
-| `data/processed/panel_consolidado_localidad_anual.parquet` | Parquet | `95 × 20` | Localidad × Año | `03_analisis_sentometrics.R` | Fusión anual de tasas delictivas SIEDCO y sentimiento de las `993` notas objetivo |
-| `data/processed/sentometrics_pipeline.rds` | RDS (`list`) | `9` slots S3 | Documento / Mes (`36` series) | `03_analisis_sentometrics.R` | Bundle único de `sentometrics`: `corpus_sento` (`993` docs, `6` features), `lexicons_es`, `sentiment_scores`, `peak_docs`, `sento_measures` (`36` series), `measures_long` (`1.872 × 9`), `global_index`, `attributions` (`Elastic Net BIC h = 1`) y `meta` |
-| `data/processed/datos_consolidados_shiny.rds` | RDS (`list`) | `13` componentes | Mixto | `05_export_insumos_shiny.R` | Bundle único precalculado que consume `app/app.R` al iniciar |
+| `data/processed/clusters_sentimiento_kmeans.parquet` | Parquet | `19 × 33` | Localidad | `07_clustering_sentimiento.R` | Clústeres $K$-means de sentimiento puro (`K = 3`, silueta `0,335`) y contraste ARI/Fisher/Mantel |
+| `data/processed/panel_consolidado_localidad_anual.parquet` | Parquet | `95 × 20` | Localidad × Año | `03_analisis_sentometrics.R` | Fusión anual de tasas delictivas SIEDCO y sentimiento de las `975` notas objetivo |
+| `data/processed/sentometrics_pipeline.rds` | RDS (`list`) | `9` slots S3 | Documento / Mes (`36` series) | `03_analisis_sentometrics.R` | Bundle único de `sentometrics`: `corpus_sento` (`975` docs, `6` features), `lexicons_es`, `sentiment_scores`, `peak_docs`, `sento_measures` (`36` series), `measures_long` (`1.872 × 9`), `global_index`, `attributions` (`Elastic Net BIC h = 1`) y `meta` |
+| `data/processed/datos_consolidados_shiny.rds` | RDS (`list`) | `14` componentes | Mixto | `05_export_insumos_shiny.R` | Bundle único precalculado que consume `app/app.R` al iniciar |
 | `output/tables/tabla_clustering_kmeans_perfiles.csv` | CSV | `19 × 11` | Localidad | `04_clustering_kmeans.R` | Espejo CSV de `clusters_localidades_kmeans.parquet` |
 | `output/tables/tabla_sensibilidad_escalamientos_pca.csv` | CSV | `5 × 8` | Espacio / Escalamiento | `04_clustering_kmeans.R` | Sensibilidad de $K$-means a 5 escalamientos (`Z-score`, `Min-Max`, Robusto, `Log+Z`, PCA 2D) |
 | `output/tables/tabla_comparacion_modelos_distancias.csv` | CSV | `6 × 7` | Modelo × Distancia | `04_clustering_kmeans.R` | Comparación entre `K-Means`, `PAM` (Euclidiana/Manhattan), `AGNES` (`Ward.D2`) y `GMM` |
@@ -184,7 +186,10 @@ erDiagram
 | `output/tables/tabla_descriptivos_corpus.csv` | CSV | `5 × 7` | Año (`2022..2026`) | `06_descriptivos_corpus.R` | Resumen anual del corpus (`noticias`, `noticias_3mod`, longitud, tono) |
 | `output/tables/tabla_reclasificacion_dai.csv` | CSV | `122 × 3` | Categoría cruda × SDSCJ | `procesamiento_noticias.R` | Matriz de transición entre clasificación inicial y oficial SDSCJ |
 | `output/tables/tabla_conteo_localidad_anio_dai.csv` | CSV | `95 × 5` | Localidad × Año | `procesamiento_noticias.R` | Auditoría de cobertura DAI (amplio, estricto y corte ene–sep) |
-| `output/tables/muestra_validacion_manual_dai.csv` | CSV | `195 × 10` | Artículo muestreado | `procesamiento_noticias.R` | Muestra estratificada (13 clases × 15 noticias) para validación manual |
+| `output/tables/muestra_validacion_manual_dai.csv` | CSV | `195 × 10` | Artículo muestreado | `procesamiento_noticias.R` | Muestra estratificada auditada (13 clases × 15 noticias; `77,4 %` global / `91,1 %` objetivo) |
+| `output/tables/tabla_clustering_sentimiento_perfiles.csv` | CSV | `19 × 33` | Localidad | `07_clustering_sentimiento.R` | Espejo CSV de `clusters_sentimiento_kmeans.parquet` |
+| `output/tables/tabla_contraste_clusters_hurto_sentimiento.csv` | CSV | `8 × 13` | Especificación × `K` | `07_clustering_sentimiento.R` | Contraste multivariado `ARI`, `NMI`, Fisher y Mantel frente a hurtos SIEDCO |
+| `output/tables/tabla_contingencia_hurto_vs_sentimiento.csv` | CSV | `3 × 5` | Clúster sentimiento × hurtos | `07_clustering_sentimiento.R` | Matriz de contingencia `3 × 3` (Especificación A, `K = 3`) |
 
 ---
 
@@ -192,9 +197,9 @@ erDiagram
 
 | Consumidor | Archivos / Objetos leídos | Propósito de consumo |
 | :--- | :--- | :--- |
-| **`app/app.R`** (6 pestañas) | `data/processed/datos_consolidados_shiny.rds` | Pestaña *Panorama* (`panel_localidades`, `geometrias`); *Mi localidad* (`panel_localidades`, `peak_docs$tabla_completa`); *Hurto vs. prensa* (`panel_localidades`); *Clusters* (`panel_localidades`, `geometrias` y vista 3D); *Sentometrics y Elastic Net* (`measures_long`, `global_index$peakdates_neg`, `attributions`); *Datos y método* (`peak_docs$tabla_completa`, `meta_pipeline` y resumen del corpus). |
-| **`output/entregas/01_primera_entrega/01_entrega_1_propuesta_eda.qmd`** | `panel_consolidado_localidad_anual.parquet`, `noticias_procesadas.parquet` | Estadísticas descriptivas del panel (`95` obs.) y gráficos exploratorios de la Primera Entrega. |
-| **`notebook/metodologia/02_modelado_clustering_sentometrics.qmd`** | `panel_delitos_poblacion_mensual.parquet`, `noticias_procesadas.parquet`, `clusters_localidades_kmeans.parquet`, `tabla_descriptivos_corpus.csv`, `localidades_bogota_raw.geojson` | Cuaderno técnico completo: tasas desde `SIEDCO.csv`, silueta $K$-means (`13 / 5 / 1`), corpus objetivo de `993` noticias × `6` features, `36` series `sentometrics`, Elastic Net (`BIC`, `h = 1`), mapas `{sf}` por modalidad y auditoría en memoria. |
+| **`app/app.R`** (6 pestañas) | `data/processed/datos_consolidados_shiny.rds` | Pestaña *Panorama* (`panel_localidades`, `geometrias`); *Mi localidad* (`panel_localidades`, `peak_docs$tabla_completa`); *Hurto vs. prensa* (`panel_localidades`); *Clusters* (`panel_localidades`, `clusters_sentimiento`, `geometrias` y vista 3D); *Sentometrics y Elastic Net* (`measures_long`, `global_index$peakdates_neg`, `attributions`); *Datos y método* (`peak_docs$tabla_completa`, `meta_pipeline` y resumen del corpus). |
+| **`output/entregas/01_primera_entrega/01_entrega_1_propuesta_eda.qmd`** | `panel_consolidado_localidad_anual.parquet`, `noticias_procesadas.parquet` | Estadísticas descriptivas del panel (`95` obs.) y gráficos exploratorios históricos de la Primera Entrega. |
+| **`notebook/metodologia/02_modelado_clustering_sentometrics.qmd`** | `panel_delitos_poblacion_mensual.parquet`, `noticias_procesadas.parquet`, `clusters_localidades_kmeans.parquet`, `tabla_descriptivos_corpus.csv`, `localidades_bogota_raw.geojson` | Cuaderno técnico completo: tasas desde `SIEDCO.csv`, silueta $K$-means (`13 / 5 / 1`), corpus objetivo de `975` noticias × `6` features, `36` series `sentometrics`, Elastic Net (`BIC`, `h = 1`), mapas `{sf}` por modalidad, clustering de tono y auditoría en memoria. |
 | **`scripts/05_export_insumos_shiny.R`** | `sentometrics_pipeline.rds`, `panel_consolidado_localidad_anual.parquet`, `clusters_localidades_kmeans.parquet`, `localidades_bogota_raw.geojson` | Empaqueta el insumo consolidado `datos_consolidados_shiny.rds` para `app/app.R`. |
 | **`scripts/06_descriptivos_corpus.R`** | `noticias_procesadas.parquet`, `sentometrics_pipeline.rds` | Generación de las figuras `figura3` a `figura9` en `output/figures/` y de `tabla_descriptivos_corpus.csv`. |
 
@@ -214,14 +219,14 @@ erDiagram
 
 | Término | Definición en el contexto del proyecto |
 | :--- | :--- |
-| **DAI** | **Delitos de Alto Impacto**: las 12 tipologías delictivas priorizadas oficialmente por la SDSCJ (`CMH`, `CMLP`, `CMHP`, `CMHR`, `CMHA`, `CMHC`, `CMHM`, `CMDS`, `CMVI`, `CME`, `CMS`, `CMHF`; en clasificación de prensa estricta `delito_sdscj` se cubren 11 categorías DAI oficiales más `"Hurto (modalidad no identificada)"` y `"No DAI"`, y las `3` modalidades de estudio representan `993` artículos). |
+| **DAI** | **Delitos de Alto Impacto**: las 12 tipologías delictivas priorizadas oficialmente por la SDSCJ (`CMH`, `CMLP`, `CMHP`, `CMHR`, `CMHA`, `CMHC`, `CMHM`, `CMDS`, `CMVI`, `CME`, `CMS`, `CMHF`; en clasificación de prensa estricta `delito_sdscj` se cubren 11 categorías DAI oficiales más `"Hurto (modalidad no identificada)"` y `"No DAI"`, y las `3` modalidades de estudio representan `975` artículos). |
 | **SDSCJ / SIEDCO** | **Secretaría Distrital de Seguridad, Convivencia y Justicia** y **Sistema de Información Estadístico, Delincuencial, Contravencional y Operativo** de la Policía Nacional. |
 | **SDS** | **Secretaría Distrital de Salud de Bogotá**, fuente de las proyecciones poblacionales por localidad. |
 | **`proportionalPol`** | Esquema de ponderación intra-documento de `sentometrics` que divide el puntaje neto de sentimiento únicamente entre el número de palabras polarizadas detectadas en el texto, evitando dilución en crónicas extensas. |
 | **`valenceIn`** | Tabla de modificadores contextuales de valencia en español con cuatro tipos: `t = 1` (negadores), `t = 2` (amplificadores), `t = 3` (atenuadores) y `t = 4` (adversativos). |
 | **Población flotante** | Población no residente que transita diariamente por localidades céntricas (La Candelaria, Santa Fe, Chapinero, Los Mártires). Genera tasas por 100.000 habitantes residentes estructuralmente elevadas porque el numerador incluye hechos contra visitantes y el denominador solo cuenta residentes. |
 | **Silueta ($S_i$)** | Métrica de cohesión y separación en $[-1, 1]$ usada para validar la partición $K$-means. Con datos mensuales reales de `SIEDCO.csv`, la partición óptima en $K^* = 3$ obtiene una silueta promedio de `0,5211` con cero localidades en silueta negativa (`13 / 5 / 1`). |
-| **Elastic Net (`BIC`, `h = 1`)** | Regresión penalizada mixta $L_1/L_2$ estimada con `sentometrics::sento_model()` sobre las `36` series (`M < N = 51`) para predecir la tasa mensual observada de hurtos en `SIEDCO.csv` a un mes vista ($h = 1$) seleccionando hiperparámetros por criterio bayesiano de información ($\alpha^* = 0,8$, $\lambda^* = 0,3341$, $R^2_{\text{in-sample}} = 0,8455$, $21/36$ series activas; $\text{RMSE}_{\text{OOS}} = 24,347$ vs. $34,713$ en AR(1)). |
+| **Elastic Net (`BIC`, `h = 1`)** | Regresión penalizada mixta $L_1/L_2$ estimada con `sentometrics::sento_model()` sobre las `36` series (`M < N = 51`) para predecir la tasa mensual observada de hurtos en `SIEDCO.csv` a un mes vista ($h = 1$) seleccionando hiperparámetros por criterio bayesiano de información ($\alpha^* = 0,2$, $\lambda^* = 0,1724$, $R^2_{\text{in-sample}} = 0,8975$, `32/36` series activas; $\text{RMSE}_{\text{OOS}} = 29,560$ vs. $34,713$ en AR(1), $-14,8\,\%$). |
 
 ---
 

@@ -234,6 +234,49 @@ resumir_panel <- function(anio, modalidad = "tasa_hurto_total") {
 # Pre-cálculo del panel promedio 2022-2026 (constante entre sesiones)
 datos_promedio_global <- resumir_panel("todos", "tasa_hurto_total")
 
+# Etiquetas dinámicas derivadas del bundle (evita cifras fijas desfasadas)
+n_noticias_recop <- datos_app$meta_pipeline$n_noticias_recopiladas
+n_noticias_obj <- nrow(tabla_noticias)
+n_obj_personas <- sum(tabla_noticias$delito_sdscj == "Hurto a personas", na.rm = TRUE)
+n_obj_resid <- sum(tabla_noticias$delito_sdscj == "Hurto a residencias", na.rm = TRUE)
+n_obj_motos <- sum(tabla_noticias$delito_sdscj == "Hurto de motocicletas", na.rm = TRUE)
+n_series_modelo <- datos_app$meta_pipeline$n_series
+n_obs_measures <- nrow(measures_long)
+n_meses_measures <- length(unique(measures_long$date))
+n_picos_both <- length(datos_app$global_index$peakdates_both)
+
+txt_contraste_titulo <- paste0(
+  "Matriz de contingencia 3 × 3 (ARI = ",
+  formato(fila_sent_a3$ari_vs_hurtos, 3),
+  " · Fisher p = ",
+  formato(fila_sent_a3$fisher_p, 3),
+  ")"
+)
+
+txt_contraste_footer <- paste0(
+  "Los clústeres de sentimiento puro son estadísticamente independientes de los de hurtos (ARI = ",
+  formato(fila_sent_a3$ari_vs_hurtos, 3),
+  ", Fisher p = ",
+  formato(fila_sent_a3$fisher_p, 3),
+  ", Mantel r = ",
+  formato(fila_sent_a3$mantel_r, 3),
+  "), mientras que el control por volumen de prensa per cápita sí converge (ARI = +",
+  formato(fila_sent_f3$ari_vs_hurtos, 3),
+  ", p = ",
+  formato(fila_sent_f3$fisher_p, 4),
+  ")."
+)
+
+txt_oos_sub <- paste0(
+  "puntos in-sample (OOS: ",
+  formato(metricas_modelo$rmse_oos_en, 1),
+  " vs ",
+  formato(metricas_modelo$rmse_oos_ar1, 1),
+  " AR(1), -",
+  formato(metricas_modelo$reduccion_rmse_vs_ar1, 1),
+  " %)"
+)
+
 ## 3.2b Pre-cálculo global de coordenadas 3D (tasas reales y Z-score) ----
 preparar_datos_clusters_3d <- function(df_clusters) {
   df_base <- df_clusters |>
@@ -1160,7 +1203,7 @@ ui <- page_navbar(
       ),
       footer = tags$small(
         style = paste0("color:", gris_texto, ";"),
-        "Los clústeres de sentimiento puro son estadísticamente independientes de los de hurtos (ARI = -0,103, Fisher p = 0,808, Mantel r = -0,025), mientras que el control por volumen de prensa per cápita sí converge (ARI = +0,555, p = 0,0029)."
+        txt_contraste_footer
       )
     )
   ),
@@ -1177,7 +1220,12 @@ ui <- page_navbar(
       "'>Elastic Net</span>"
     ))),
     p(
-      "36 series mensuales de sentimiento (6 features × 2 léxicos × 3 esquemas temporales, 993 noticias objetivo) frente a la tasa mensual real SIEDCO.",
+      paste0(
+        n_series_modelo,
+        " series mensuales de sentimiento (6 features × 2 léxicos × 3 esquemas temporales, ",
+        formato(n_noticias_obj, 0),
+        " noticias objetivo) frente a la tasa mensual real SIEDCO."
+      ),
       style = paste0("color:", gris_texto)
     ),
 
@@ -1204,7 +1252,7 @@ ui <- page_navbar(
       tarjeta_cifra(
         "Error cuadrático medio (RMSE)",
         "kpi_rmse_modelo",
-        "puntos in-sample (OOS: 24,3 vs 34,7 AR(1), -29,9 %)",
+        txt_oos_sub,
         ambar
       )
     ),
@@ -1319,7 +1367,19 @@ ui <- page_navbar(
             "Población: proyecciones demográficas de la Secretaría Distrital de Salud (SDS) para expresar todas las cifras por cada 100.000 habitantes."
           ),
           tags$li(
-            "Noticias: Google News RSS (3.916 noticias recopiladas ene. 2022–sep. 2026), filtradas estrictamente a 993 noticias comparables de las 3 modalidades objetivo de hurto (736 personas, 141 residencias y 116 motocicletas)."
+            paste0(
+              "Noticias: Google News RSS (",
+              formato(n_noticias_recop, 0),
+              " noticias recopiladas ene. 2022–sep. 2026), filtradas estrictamente a ",
+              formato(n_noticias_obj, 0),
+              " noticias comparables de las 3 modalidades objetivo de hurto (",
+              formato(n_obj_personas, 0),
+              " personas, ",
+              formato(n_obj_resid, 0),
+              " residencias y ",
+              formato(n_obj_motos, 0),
+              " motocicletas)."
+            )
           ),
           tags$li(
             "Sentimiento: calculado con sentometrics (Ardia et al., 2021) usando 2 léxicos en español (nrc_es y crimen_es), modificadores de valencia (negadores, amplificadores, atenuadores y adversativos), 6 features binarias (3 clústeres + 3 modalidades) y 3 esquemas temporales en ventana de 6 meses (linear, exponential0.5 y beta22) = 36 series."
@@ -2587,7 +2647,7 @@ server <- function(input, output, session) {
     fig_hm |>
       layout(
         title = list(
-          text = "Matriz de contingencia 3 × 3 (ARI = -0,103 · Fisher p = 0,808)",
+          text = txt_contraste_titulo,
           font = list(size = 12.5, color = "#E9EDF2")
         ),
         xaxis = list(
@@ -2882,13 +2942,13 @@ server <- function(input, output, session) {
     tam_bundle <- formato(round(file.info(ruta_bundle)$size / (1024^2), 2), 2)
     contrato_df <- tibble::tribble(
       ~Artefacto                     , ~Objeto_Interno    , ~Clase_S3          , ~Contenido                                                                                                              ,
-      "sentometrics_pipeline.rds"    , "corpus_sento"     , "sento_corpus"     , "993 noticias de las 3 modalidades objetivo con 6 features binarias (3 clústeres + 3 modalidades)."                     ,
-      "sentometrics_pipeline.rds"    , "lexicons_es"      , "sento_lexicons"   , "Diccionarios nrc_es y crimen_es + tabla de modificadores de valencia en español (t = 1..4)."                           ,
-      "sentometrics_pipeline.rds"    , "sentiment_scores" , "sentiment"        , "Puntajes por noticia (how = 'proportionalPol') y validación de sensibilidad frente a TF-IDF."                          ,
-      "sentometrics_pipeline.rds"    , "peak_docs"        , "list/data.table"  , "Noticias extremas extraídas con peakdocs() sobre las 993 noticias objetivo."                                           ,
-      "sentometrics_pipeline.rds"    , "sento_measures"   , "sento_measures"   , "36 series mensuales (6 features × 2 léxicos × 3 curvas temporales, lag = 6 meses)."                                    ,
-      "sentometrics_pipeline.rds"    , "measures_long"    , "list (long/wide)" , "1.872 observaciones mensuales (52 meses × 36 series) auditadas con measures_fill()."                                   ,
-      "sentometrics_pipeline.rds"    , "global_index"     , "list/data.table"  , "Índice distrital agregado (do.global = TRUE) y 8 fechas pico con peakdates()."                                         ,
+      "sentometrics_pipeline.rds"    , "corpus_sento"         , "sento_corpus"     , paste0(formato(n_noticias_obj, 0), " noticias de las 3 modalidades objetivo con 6 features binarias (3 clústeres + 3 modalidades).") ,
+      "sentometrics_pipeline.rds"    , "lexicons_es"          , "sento_lexicons"   , "Diccionarios nrc_es y crimen_es + tabla de modificadores de valencia en español (t = 1..4)."                            ,
+      "sentometrics_pipeline.rds"    , "sentiment_scores"     , "sentiment"        , "Puntajes por noticia (how = 'proportionalPol') y validación de sensibilidad frente a TF-IDF."                           ,
+      "sentometrics_pipeline.rds"    , "peak_docs"            , "list/data.table"  , paste0("Noticias extremas extraídas con peakdocs() sobre las ", formato(n_noticias_obj, 0), " noticias objetivo.")             ,
+      "sentometrics_pipeline.rds"    , "sento_measures"       , "sento_measures"   , paste0(n_series_modelo, " series mensuales (6 features × 2 léxicos × 3 curvas temporales, lag = 6 meses).")                  ,
+      "sentometrics_pipeline.rds"    , "measures_long"        , "list (long/wide)" , paste0(formato(n_obs_measures, 0), " observaciones mensuales (", n_meses_measures, " meses × ", n_series_modelo, " series) auditadas con measures_fill()."),
+      "sentometrics_pipeline.rds"    , "global_index"         , "list/data.table"  , paste0("Índice distrital agregado (do.global = TRUE) y ", n_picos_both, " fechas pico con peakdates().")                      ,
       "sentometrics_pipeline.rds"    , "attributions"         , "sento_model"      , "Modelo Elastic Net (BIC, h = 1) contra la tasa mensual real SIEDCO y atribuciones marginales."                         ,
       "datos_consolidados_shiny.rds" , "clusters_sentimiento" , "list (3 tablas)"  , "Clústeres K-Means de sentimiento puro (K = 3), matriz 3 × 3 y contraste ARI/Fisher/Mantel vs. hurtos."                 ,
       "datos_consolidados_shiny.rds" , "bundle_shiny"         , "list"             , paste0("Único paquete liviano (", tam_bundle, " MB) que carga app/app.R con paneles, geometrías, series y resultados.")

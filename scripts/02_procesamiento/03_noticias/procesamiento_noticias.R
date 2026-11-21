@@ -202,13 +202,23 @@ construir_patron_objeto <- function(objeto) {
 }
 patrones_objeto <- lapply(objetos_hurto, construir_patron_objeto)
 
+# Ajuste H-05a: evitar falsos positivos donde la motocicleta es el vehículo del
+# atacante ("ladrones en moto", "raponazo en motocicleta") y exigir que sea el
+# objeto sustraído o receptado.
+verbo_robo_moto <- "(hurt\\w*|rob(?!(ust|ot|ert|led|ins|le\\b|les\\b))\\w*|desvalij\\w*|halado\\w*)"
+det_objeto_moto <- "(a|de|del|se|le|les|la|las|el|los|un|una|unos|unas|su|sus|mi|tu|otra|otro|esta|esa|dos|tres|cuatro|cinco|seis|varias|lujosa|costosa|nueva|propia|electrica)"
+patrones_objeto$hurto_motocicletas <- paste0(
+  "\\b", verbo_robo_moto, "\\b(\\s+", det_objeto_moto, "){0,3}\\s+\\b(motos?|motocicletas?)\\b|",
+  "\\b(motos?|motocicletas?)\\b(\\s+\\w+){0,3}\\s+\\b", participio_hurto, "\\b"
+)
+
 # Expresiones inequívocas de modalidades de hurto en el contexto bogotano
 patrones_directos <- list(
   hurto_personas     = "\\b(hurto a personas|robo a personas|atracos?|escopolamin\\w*|raponaz\\w*|cosquille\\w*|fleteo\\w*|fleteros?|paseo millonario|escopolamina|burundanga)\\b",
   hurto_residencias  = "\\b(hurto a residencias|robo a residencias|apartamenteros?|hurto a viviendas?)\\b",
   hurto_comercio     = "\\b(hurto a comercio|robo a comercio|hurto a establecimientos?)\\b",
   hurto_automotores  = "\\b(hurto de (automotores|vehiculos|carros)|rompevidrios|robacarros|halado de vehiculos?|desguazadero\\w*|deshuesadero\\w*|recuper\\w*( \\w+){0,3} (vehiculos?|carros?|camion(es)?|camionetas?|automotor(es)?|automoviles?))\\b",
-  hurto_motocicletas = "\\b(hurto de motocicletas|robamotos|halado de motos?|(desguazadero|deshuesadero)s? de motos|recuper\\w*( \\w+){0,3} (motos?|motocicletas?))\\b"
+  hurto_motocicletas = "\\b(hurto (de|a) (motos?|motocicletas?)|robo (de|a) (una )?(motos?|motocicletas?)|ladron(es)? de (motos?|motocicletas?)|robamotos|halado de motos?|(desguazadero|deshuesadero)s? de motos|recuper\\w*( \\w+){0,3} (motos?|motocicletas?))\\b"
 )
 
 contexto_comercio <- paste0("\\b", objetos_hurto$hurto_comercio, "\\b")
@@ -429,17 +439,32 @@ write_csv(tabla_conteo, file.path(ruta_salida_tablas, "tabla_conteo_localidad_an
 
 # Muestra aleatoria estratificada de 15 noticias por categoría (mezclada al azar)
 # con columnas vacías para revisar manualmente la precisión de las reglas regex.
-muestra_validacion <- df_procesado_final |>
-  group_by(delito_sdscj) |>
-  slice_sample(n = 15) |>
-  ungroup() |>
-  slice_sample(prop = 1) |>
-  transmute(
-    localidad, año, titulo, resumen, delito_alto_impacto,
-    delito_sdscj, modalidad_dai, campo_clasificacion,
-    validacion_correcta = NA_character_, categoria_correcta = NA_character_
-  )
-write_csv(muestra_validacion, file.path(ruta_salida_tablas, "muestra_validacion_manual_dai.csv"), na = "")
+# Protección H-05b: si la muestra ya fue auditada manualmente, no sobrescribirla.
+archivo_muestra_val <- file.path(ruta_salida_tablas, "muestra_validacion_manual_dai.csv")
+conservar_auditoria <- FALSE
+if (file.exists(archivo_muestra_val)) {
+  prev_val <- tryCatch(readr::read_csv(archivo_muestra_val, show_col_types = FALSE), error = function(e) NULL)
+  if (!is.null(prev_val) && "validacion_correcta" %in% names(prev_val) &&
+      any(!is.na(prev_val$validacion_correcta) & nzchar(trimws(as.character(prev_val$validacion_correcta))))) {
+    conservar_auditoria <- TRUE
+  }
+}
+
+if (!conservar_auditoria) {
+  muestra_validacion <- df_procesado_final |>
+    group_by(delito_sdscj) |>
+    slice_sample(n = 15) |>
+    ungroup() |>
+    slice_sample(prop = 1) |>
+    transmute(
+      localidad, año, titulo, resumen, delito_alto_impacto,
+      delito_sdscj, modalidad_dai, campo_clasificacion,
+      validacion_correcta = NA_character_, categoria_correcta = NA_character_
+    )
+  write_csv(muestra_validacion, archivo_muestra_val, na = "")
+} else {
+  message("ℹ Se conserva muestra_validacion_manual_dai.csv ya diligenciada.")
+}
 
 # 6. Resumen Descriptivo y Diagnóstico ----
 

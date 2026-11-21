@@ -70,10 +70,10 @@ $$\text{Nota presentación} = 0{,}15 N_1 + 0{,}10 N_2 + 0{,}15 N_3 + 0{,}20 N_4 
 | Criterio | Peso | Diapositivas | Qué exige el `5,0` y qué lo baja a `4,5` |
 | :--- | :---: | :---: | :--- |
 | **1. Motivación** | `15 %` | `2, 3` | Pregunta, hipótesis y 3 canales económicos alineados con **literatura económica** (*Mastrorocco & Minale 2018*, *Gibbons 2004*, *Restrepo & Moreno 2007*, *CEDE/CAF*) y corte explícito `ene. 2022 – sept. 2026`. |
-| **2. Datos y Fuentes** | `10 %` | `4` | Explicar SIEDCO (`376.185` filas → `684.007` hechos vía `CANTIDAD`), SDS y Google News RSS (`3.916` → `993`), ubicación por hitos barriales y deduplicación dual (`0` duplicados). |
-| **3. Estadísticas Descriptivas** | `15 %` | `5` | Gráfico autocontenido, tabla `2022–sep. 2026` vs. `2022–2025` (`3.255,8` vs. `3.517,1`), unidad de sentimiento (`-0,255` panel / `-0,263` corpus) y los 3 límites (flotante, subregistro y *hotspots*). |
-| **4. Análisis y Storytelling** | `20 %` | `2, 8, 9, 12` | Narrativa unificada sin estigmatización causal: tasas ($r = +0{,}845$; `2022–25`: `+0,809`), conteo bruto ($r = -0{,}148$), motos (`58,5 %`, $\rho = 0{,}374$), tono ($r = +0{,}334$, `p = 0,163`) y cierre económico. |
-| **5. Metodología** | **`30 %`** | `6, 7, 8` | Justificar `K-Means` (`Z-score`, tasas anuales, siluetas `0,571`/`0,496`/`0,000`, `ARI = 1`), `sentometrics` (`36 < 51`) y Elastic Net **in-sample (`84,55 %`) + OOS (`-29,9 %` vs. AR(1))**. |
+| **2. Datos y Fuentes** | `10 %` | `4` | Explicar SIEDCO (`376.185` filas → `684.007` hechos vía `CANTIDAD`), SDS y Google News RSS (`3.916` → `975`), ubicación por hitos barriales, auditoría DAI (`91,1 %` objetivo) y deduplicación dual (`0` duplicados). |
+| **3. Estadísticas Descriptivas** | `15 %` | `5` | Gráfico autocontenido, tabla `2022–sep. 2026` vs. `2022–2025` (`3.255,8` vs. `3.517,1`), unidad de sentimiento (`-0,262` panel / `-0,268` corpus) y los 3 límites (flotante, subregistro y *hotspots*). |
+| **4. Análisis y Storytelling** | `20 %` | `2, 8, 9, 12` | Narrativa unificada sin estigmatización causal: tasas ($r = +0{,}851$; `2022–25`: `+0,821`), conteo bruto ($r = -0{,}147$), motos (`58,5 %`, $\rho = 0{,}415$), tono ($r = +0{,}360$, `p = 0,130`) y cierre económico. |
+| **5. Metodología** | **`30 %`** | `6, 7, 8` | Justificar `K-Means` (`Z-score`, tasas anuales, siluetas `0,571`/`0,496`/`0,000`, `ARI = 1`), `sentometrics` (`36 < 51`) y Elastic Net **in-sample (`89,75 %`) + OOS (`-14,8 %` vs. AR(1))**. |
 | **6. Comunicación y Tiempo** | `10 %` | `1–12` | Cumplir `<= 15:00 min`, `1–3` diapositivas propias por persona, apoyo visual sin párrafos y dominio uniforme de los `6` expositores. |
 
 : {tbl-colwidths="[22,9,13,56]"}
@@ -85,7 +85,7 @@ Como el deck ejecutivo elimina los párrafos de pantalla, **el expositor explica
 ## Turno 1: Miguelangel Palma (`0:00 – 2:30` · Diapositivas 1, 2 y 3)
 
 1. **Slide 1 · Portada (`0:00 – 0:20`):** presentar al Grupo 3 y **Bogo-Atrack**, señalando desde el inicio la ventana exacta **enero de 2022 – septiembre de 2026** (`19` localidades urbanas) y los `6` turnos de `2:30`.
-2. **Slide 2 · Resumen y Agenda (`0:20 – 1:10`):** abrir con los `3` KPIs (`3` clústeres · `S = 0,521`; `+0,845 vs -0,148`; `R² = 84,55 % · OOS -29,9 % vs AR(1)`) y los `3` bullets de respuesta directa: normalizado por población la prensa acompaña el hurto (`+0,845`), en conteo bruto se invierte (`-0,148`) y el tono no se endurece (`p = 0,163`). Mostrar el reparto de los `6` expositores.
+2. **Slide 2 · Resumen y Agenda (`0:20 – 1:10`):** abrir con los `3` KPIs (`3` clústeres · `S = 0,521`; `+0,851 vs -0,147`; `R² = 89,75 % · OOS -14,8 % vs AR(1)`) y los `3` bullets de respuesta directa: normalizado por población la prensa acompaña el hurto (`+0,851`), en conteo bruto se invierte (`-0,147`) y el tono no se endurece (`p = 0,130`). Mostrar el reparto de los `6` expositores.
 3. **Slide 3 · Pregunta, Hipótesis y Canales (`1:10 – 2:30`):** explicar el alcance descriptivo-predictivo (sin atribuir causalidad reputacional), cómo se controla el corte parcial de `2026` (`9` meses) y los `3` canales con respaldo económico: (1) asimetría informativa (*Mastrorocco & Minale, 2018*), (2) desamenidad urbana y hurtos patrimoniales (*Gibbons, 2004*; *Restrepo & Moreno, 2007*) y (3) bienes públicos y *hotspots* (*Mejía et al., 2015*; *Blattman et al., 2021*).
    - **Entrega:** *"Gabriel presenta ahora las fuentes públicas y cómo aseguramos comparabilidad sin doble conteo."*
 
@@ -94,15 +94,15 @@ Como el deck ejecutivo elimina los párrafos de pantalla, **el expositor explica
 1. **Slide 4 · Datos, Fuentes y Homologación (`2:30 – 5:00`):**
    - **SIEDCO (SDSCJ):** aclarar que `SIEDCO.csv` contiene `376.185` filas agrupadas cuya variable `CANTIDAD` suma **`684.007` hechos** (`627.299` personas, `32.408` residencias, `24.300` motos) en `1.083` filas (`19 × 57` meses).
    - **Demografía SDS + WGS84:** excluye Sumapaz (`20`) y sin localización (`99`); separa explícitamente el corte `2026` (`2.210,5` en `9` meses frente a `3.517,1` en `2022–2025`).
-   - **Google News RSS:** explicar ubicación geográfica (consultas RSS por localidad + filtros anti-homonimia + hitos barriales: `131` de `993` en confianza `Alta`), **deduplicación dual** por enlace y titular (`0` duplicados en notas multi-localidad) y empate exacto de numeradores (`3.916 → 993` objetivo).
+   - **Google News RSS:** explicar ubicación geográfica (consultas RSS por localidad + filtros anti-homonimia + hitos barriales: `129` de `975` en confianza `Alta`), **deduplicación dual** por enlace y titular (`0` duplicados en notas multi-localidad), auditoría DAI (`77,4 %` global / `91,1 %` objetivo) y empate exacto de numeradores (`3.916 → 975` objetivo).
    - **Entrega:** *"Con las bases homologadas, Juan Esteban muestra el EDA y los límites de medición territorial."*
 
 ## Turno 3: Juan Esteban Carvajal (`5:00 – 7:30` · Diapositiva 5)
 
 1. **Slide 5 · Estadísticas Descriptivas y EDA (`5:00 – 7:30`):**
-   - Leer el gráfico de ranking y la tabla compacta: media `3.255,8` (`2022–sep. 2026`) frente a `3.517,1` (`2022–2025`), y aclarar la unidad de sentimiento (`-0,255` en panel `n = 95` vs. `-0,263` sobre las `993` notas).
+   - Leer el gráfico de ranking y la tabla compacta: media `3.255,8` (`2022–sep. 2026`) frente a `3.517,1` (`2022–2025`), y aclarar la unidad de sentimiento (`-0,262` en panel `n = 95` vs. `-0,268` sobre las `975` notas).
    - Recorrer las **tres tarjetas de límites de medición** (clave para Ítem 6 de retroalimentación): (1) **población flotante** (Los Mártires `9.744` >10× Usme `761` por denominador residente), (2) **subregistro diferencial** (tasas menores en periferia también reflejan barreras de denuncia) y (3) **hotspots intralocales** (`2,5–4,6 %` de cuadras concentran `50 %` del delito, *Mejía et al., 2015*).
-   - **Entrega:** *"Juan José explica cómo tipificamos las 19 localidades con K-Means y transformamos las 993 noticias en series mensuales."*
+   - **Entrega:** *"Juan José explica cómo tipificamos las 19 localidades con K-Means y transformamos las 975 noticias en series mensuales."*
 
 ## Turno 4: Juan José Echeverry (`7:30 – 10:00` · Diapositivas 6 y 7)
 
@@ -110,29 +110,29 @@ Como el deck ejecutivo elimina los párrafos de pantalla, **el expositor explica
    - Justificar tasas anuales (`19` filas fijan etiqueta estable; en mensual `10/19` cambian de grupo; invariancia `ARI = 1` con `57` meses y excluyendo `2026`) y elección de `Z-score` frente a `Min-Max` (`0,561`) y `PCA 2D` (`0,554`), que producen la misma partición (`ARI = 1,000`, al igual que `AGNES`).
    - Señalar la tabla superior de **siluetas por clúster** (global `0,521`, `0` negativas): *Residencial y Periférico* (`13`, `0,571`), *Céntrico e Institucional* (`5`, `0,496`) y *Comercial y Automotor* (`1`, Los Mártires, `0,000` unitario).
 2. **Slide 7 · Diseño NLP `sentometrics` (`8:50 – 10:00`):**
-   - Recorrer los `4` pasos superiores: `993` notas y `6` features binarias → `nrc_es` + `crimen_es` (`105` localismos con tildes y eñes depuradas) + `30` reglas `valenceIn` (`proportionalPol`, $r = 0{,}729$ con `TF-IDF`) → `lag = 6` en `3` curvas (`36` series) → reducción de `364` a `36` series (< `51` meses).
-   - Señalar la gráfica inferior de polaridad estable (`67,9 %` a `78,4 %` negativa anual; `75,3 %` global en corpus `n = 993`).
+   - Recorrer los `4` pasos superiores: `975` notas y `6` features binarias → `nrc_es` + `crimen_es` (`105` localismos con tildes y eñes depuradas) + `30` reglas `valenceIn` (`proportionalPol`, $r = 0{,}660$ con `TF-IDF`) → `lag = 6` en `3` curvas (`36` series) → reducción de `364` a `36` series (< `51` meses).
+   - Señalar la gráfica inferior de polaridad estable (`65,8 %` a `78,5 %` negativa anual; `75,4 %` global en corpus `n = 975`).
    - **Entrega:** *"Olga presenta los resultados del modelo Elastic Net (incluyendo su validación fuera de muestra) y el contraste espacial frente a SIEDCO."*
 
 ## Turno 5: Olga Lucía Ramírez (`10:00 – 12:30` · Diapositivas 8 y 9)
 
 1. **Slide 8 · Modelo Elastic Net (`10:00 – 11:15`):**
-   - Destacar los `4` KPIs (`R² in-sample = 84,55 %`, **`OOS: -29,9 % vs AR(1)`** [`24,35` vs. `34,71`], `α* = 0,8 / λ* = 0,334`, `21/36` series activas), la curva mensual con meses en español y los mayores pesos en `nrc_es · c_residencial · linear` (`-88,2`), `nrc_es · tema_hurto_personas · exponential0.5` (`+83,4`) y `crimen_es · tema_hurto_personas · linear` (`+78,5`).
+   - Destacar los `4` KPIs (`R² in-sample = 89,75 %`, **`OOS: -14,8 % vs AR(1)`** [`29,56` vs. `34,71`], `α* = 0,2 / λ* = 0,172`, `32/36` series activas), la curva mensual con meses en español y los mayores pesos en `nrc_es · c_centro · linear` (`+174,5`), `crimen_es · c_comercial · linear` (`-147,0`) y `nrc_es · c_comercial · linear` (`-145,2`).
 
 ::: {.callout-important}
 ## Frase de blindaje obligatoria para cuidar el `30 %` de Metodología (`N5`)
-**"Distinguimos dos métricas: dentro de muestra Elastic Net explica `84,55 %` de la varianza (`RMSE = 11,57`) con `21` series activas, y en validación iterativa fuera de muestra (`do.iter = TRUE`, `21` pronósticos OOS) reduce el error en `29,9 %` frente a un *benchmark* `AR(1)` (`24,35` vs. `34,71`). Esto evidencia sincronía predictiva temporal (`h = 1`), no causalidad de la prensa sobre el delito."**
+**"Distinguimos dos métricas: dentro de muestra Elastic Net explica `89,75 %` de la varianza (`RMSE = 9,45`) con `32` series activas, y en validación iterativa fuera de muestra (`do.iter = TRUE`, `21` pronósticos OOS) reduce el error en `14,8 %` frente a un *benchmark* `AR(1)` (`29,56` vs. `34,71`). Esto evidencia sincronía predictiva temporal (`h = 1`), no causalidad de la prensa sobre el delito."**
 :::
 
 2. **Slide 9 · Storytelling Espacial (`11:15 – 12:30`):**
-   - Explicar Panel A vs. Panel B (`+0,845` en tasas frente a `-0,148` en conteo bruto; chequeo años completos `2022–2025`: `+0,809` vs. `-0,067`), destacando la línea punteada OLS.
-   - Subrayar **motocicletas** (`58,5 %` de denuncias en `5` periféricas, $\rho = 0{,}374$): como tiene subregistro mínimo por póliza/seguro, demuestra asimetría de visibilidad mediática. Cerrar con la **paradoja del tono y contraste multivariado de clústeres**: el sentimiento puro forma clústeres estadísticamente independientes de los hurtos ($\text{ARI} = -0{,}103$, Fisher $p = 0{,}808$, Mantel $r = -0{,}025$) frente al control por tasas de cobertura de prensa ($\text{ARI} = +0{,}555$, $p = 0{,}0029$); en personas ($r = +0{,}398$), Teusaquillo (`-0,402`) y Tunjuelito (`-0,397`) son más duros mientras capturas moderan centro y Suba (`-0,186`).
+   - Explicar Panel A vs. Panel B (`+0,851` en tasas frente a `-0,147` en conteo bruto; chequeo años completos `2022–2025`: `+0,821` vs. `-0,062`), destacando la línea punteada OLS.
+   - Subrayar **motocicletas** (`58,5 %` de denuncias en `5` periféricas, $\rho = 0{,}415$): como tiene subregistro mínimo por póliza/seguro, demuestra asimetría de visibilidad mediática. Cerrar con la **paradoja del tono y contraste multivariado de clústeres**: el sentimiento puro forma clústeres estadísticamente independientes de los hurtos ($\text{ARI} = -0{,}077$, Fisher $p = 1{,}000$, Mantel $r = +0{,}016$) frente al control por tasas de cobertura de prensa ($\text{ARI} = +0{,}352$, $p = 0{,}0150$); en personas ($r = +0{,}421$), Teusaquillo (`-0,411`) y Tunjuelito (`-0,402`) son más duros mientras capturas moderan centro y Suba (`-0,204`).
    - **Entrega:** *"Sergio muestra ahora cómo opera Bogo-Atrack en Shiny, la trazabilidad de la retroalimentación y nuestras conclusiones."*
 
 ## Turno 6: Sergio Alejandro López (`12:30 – 15:00` · Diapositivas 10, 11 y 12)
 
 1. **Slide 10 · `Bogo-Atrack` y Reproducibilidad (`12:30 – 13:30`):**
-   - Mostrar las **dos capturas reales** (`Panorama` con `-0,255` / `76,2 %` + `Clusters` con siluetas $S(i)$ y nuevo módulo de **Contraste: sentimiento vs. hurtos**), la tabla de `6` pestañas y el flujo `scripts/master.R` (`7` etapas) → `2` archivos `.rds` (`0,87 MB`) → `app/app.R`. *(Si quedan >`1:45` y hay buena conexión, hacer 20–30 s de demo en vivo; si no, apoyarse directo en las dos vistas de la diapositiva.)*
+   - Mostrar las **dos capturas reales** (`Panorama` con `-0,262` / `76,3 %` + `Clusters` con siluetas $S(i)$ y nuevo módulo de **Contraste: sentimiento vs. hurtos**), la tabla de `6` pestañas y el flujo `scripts/master.R` (`7` etapas) → `2` archivos `.rds` (`0,87 MB`) → `app/app.R`. *(Si quedan >`1:45` y hay buena conexión, hacer 20–30 s de demo en vivo; si no, apoyarse directo en las dos vistas de la diapositiva.)*
 2. **Slide 11 · Trazabilidad de Retroalimentación (`13:30 – 14:20`):**
    - Recorrer en tabla los **6 ítems** de la Entrega 1 y señalar la evidencia exacta de cada corrección en la presentación, el documento final y la app.
 3. **Slide 12 · Conclusiones e Implicaciones Económicas (`14:20 – 15:00`):**

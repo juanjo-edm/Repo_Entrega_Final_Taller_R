@@ -66,13 +66,13 @@ Este cuaderno funciona como la guía principal para estudiar y replicar paso a p
 
 1. **Tasas delictivas por 100.000 habitantes:** estandarización demográfica de los registros de la Secretaría Distrital de Seguridad, Convivencia y Justicia (SDSCJ / SIEDCO) y la Secretaría Distrital de Salud (SDS), junto con la intuición económica del efecto de población flotante.
 2. **Agrupamiento territorial no supervisado ($K$-Means):** réplica completa de `scripts/04_clustering_kmeans.R`, desde la normalización $Z$-score y la búsqueda del número óptimo de grupos ($K^* = 3$) hasta el etiquetado determinístico de centroides y su inspección tridimensional.
-3. **Descriptivos del corpus y análisis de sentimiento (`sentometrics`):** réplica en vivo de `scripts/06_descriptivos_corpus.R` y de las tres primeras fases de `scripts/03_analisis_sentometrics.R`, acompañada de una explicación intuitiva de cada ecuación antes de mostrar el código que filtra el corpus hacia las **3 modalidades objetivo** (`993` noticias), construye el `sento_corpus`, los diccionarios en español, los modificadores de valencia, las noticias pico y las **36 series mensuales** (`2 diccionarios × 6 filtros × 3 curvas de memoria`).
+3. **Descriptivos del corpus y análisis de sentimiento (`sentometrics`):** réplica en vivo de `scripts/06_descriptivos_corpus.R` y de las tres primeras fases de `scripts/03_analisis_sentometrics.R`, acompañada de una explicación intuitiva de cada ecuación antes de mostrar el código que filtra el corpus hacia las **3 modalidades objetivo** (`975` noticias), construye el `sento_corpus`, los diccionarios en español, los modificadores de valencia, las noticias pico y las **36 series mensuales** (`2 diccionarios × 6 filtros × 3 curvas de memoria`).
 4. **Modelado econométrico supervisado (Elastic Net) y atribuciones:** réplica de la cuarta fase de `scripts/03_analisis_sentometrics.R`, usando directamente la **tasa mensual empírica de delitos SIEDCO** (`panel_delitos_poblacion_mensual.parquet`) para estimar `sento_model()` un mes adelante ($h = 1$) y descomponer el aporte marginal de cada dimensión con `attributions()`.
 5. **Cartografía espacial (`sf`), panel consolidado e integración hacia R Shiny:** representación cartográfica de los clústeres de $K$-Means y comparación por modalidad entre las tasas oficiales de hurto y las tasas de cobertura noticiosa por cada 100.000 habitantes, más una síntesis de cómo el tablero interactivo consume los dos archivos `.rds` finales (`sentometrics_pipeline.rds` y `datos_consolidados_shiny.rds`).
 
 ::: {.callout-note}
 ## Punto de partida y ejecución autocontenida
-Los scripts previos de descarga (`scripts/01_ingesta/`) y depuración (`scripts/02_procesamiento/`) ya dejaron listos dos archivos base: el panel mensual oficial de delitos y población (`panel_delitos_poblacion_mensual.parquet`, con `1.083` observaciones de `19` localidades por `57` meses desde `SIEDCO.csv`) y el corpus depurado de prensa (`noticias_procesadas.parquet`, `3.916` notas recopiladas, de las cuales `993` corresponden exactamente a las 3 modalidades objetivo evaluadas en el modelado). La documentación línea por línea de estos flujos reside en `notebook/metodologia/instrucciones_codigo/`. En este cuaderno descartamos al inicio cualquier columna de clúster o sentimiento que pudiera existir en disco dentro de ese archivo de noticias, de modo que cada cálculo posterior se ejecute desde cero en memoria.
+Los scripts previos de descarga (`scripts/01_ingesta/`) y depuración (`scripts/02_procesamiento/`) ya dejaron listos dos archivos base: el panel mensual oficial de delitos y población (`panel_delitos_poblacion_mensual.parquet`, con `1.083` observaciones de `19` localidades por `57` meses desde `SIEDCO.csv`) y el corpus depurado de prensa (`noticias_procesadas.parquet`, `3.916` notas recopiladas, de las cuales `975` corresponden exactamente a las 3 modalidades objetivo evaluadas en el modelado). La documentación línea por línea de estos flujos reside en `notebook/metodologia/instrucciones_codigo/`. En este cuaderno descartamos al inicio cualquier columna de clúster o sentimiento que pudiera existir en disco dentro de ese archivo de noticias, de modo que cada cálculo posterior se ejecute desde cero en memoria.
 :::
 
 ## Diagrama de arquitectura del flujo analítico {.unnumbered}
@@ -129,7 +129,7 @@ digraph pipeline {
     {
       rank=same;
       in_panel [label="panel_delitos_poblacion_mensual.parquet\n19 localidades x 57 meses (1.083 filas)"];
-      in_news  [label="noticias_procesadas.parquet\n3.916 recopiladas -> 993 en 3 modalidades"];
+      in_news  [label="noticias_procesadas.parquet\n3.916 recopiladas -> 975 en 3 modalidades"];
       in_geo   [label="localidades_bogota_raw.geojson\nPolígonos oficiales SDSCJ"];
       in_panel -> in_news -> in_geo [style=invis, weight=10];
     }
@@ -155,7 +155,7 @@ digraph pipeline {
         color="#15803d"
       ];
       m_sento [
-        label="03_analisis_sentometrics.R (Secc. 4 y 5)\nsento_corpus (993) + 36 series + Elastic Net",
+        label="03_analisis_sentometrics.R (Secc. 4 y 5)\nsento_corpus (975) + 36 series + Elastic Net",
         fillcolor="#ffffff",
         color="#15803d"
       ];
@@ -290,7 +290,7 @@ El proyecto parte de una pregunta central de economía aplicada y seguridad urba
 
 1. **Delitos patrimoniales cotidianos en lugar de homicidios (SDSCJ / SIEDCO):** la literatura empírica para Bogotá demuestra que el miedo ciudadano al delito diverge de la tendencia de los homicidios y responde con mucha mayor fuerza a los delitos patrimoniales de exposición diaria (Restrepo & Moreno, 2007, *"Bogotá: ¿más crimen?, ¿más miedo?"*, *Desarrollo y Sociedad* 59, DOI: `10.13043/dys.59.5`; Encuesta de Percepción y Victimización de la CCB; ECSC del DANE). Por ello, dentro de los **11 Delitos de Alto Impacto (DAI)** priorizamos **hurto a personas**, **hurto a residencias** y **hurto a motocicletas**.
 2. **Proyecciones demográficas oficiales para pasar de volumen a riesgo (SDS):** usar conteos absolutos de denuncias confunde tamaño poblacional con intensidad delictiva (localidades cercanas al millón de habitantes como Suba o Kennedy lideran en volumen bruto, aunque su tasa por habitante sea moderada). Las proyecciones oficiales de la Secretaría Distrital de Salud permiten expresar cada delito como **tasa por cada 100.000 habitantes**, haciendo comparables a las **19 localidades urbanas** (y excluyendo a Sumapaz rural, `"20"`, por su escala de páramo no comparable).
-3. **Corpus propio de prensa local geolocalizada y filtrada hacia las tres modalidades objetivo (Google News RSS):** los índices generales de opinión pública no desagregan por localidad ni distinguen entre un hurto real, un accidente de tránsito o una noticia deportiva homónima (*Santa Fe* fútbol, *Bosa* Italia, *San Cristóbal* Venezuela). Recopilamos `3.916` notas mensuales (`2022-01` a `2026-09`) con filtros de homonimia, limpieza NLP y clasificación jerárquica, y en la etapa de modelado con `sentometrics` restringimos el corpus a las **`993` noticias comparables de las 3 modalidades objetivo** (*hurto a personas*, *hurto a residencias* y *hurto de motocicletas*).
+3. **Corpus propio de prensa local geolocalizada y filtrada hacia las tres modalidades objetivo (Google News RSS):** los índices generales de opinión pública no desagregan por localidad ni distinguen entre un hurto real, un accidente de tránsito o una noticia deportiva homónima (*Santa Fe* fútbol, *Bosa* Italia, *San Cristóbal* Venezuela). Recopilamos `3.916` notas mensuales (`2022-01` a `2026-09`) con filtros de homonimia, limpieza NLP y clasificación jerárquica, y en la etapa de modelado con `sentometrics` restringimos el corpus a las **`975` noticias comparables de las 3 modalidades objetivo** (*hurto a personas*, *hurto a residencias* y *hurto de motocicletas*).
 
 ## Delitos oficiales (Observatorio SCJ / SIEDCO): microdatos y panel mensual
 
@@ -340,7 +340,7 @@ panel_final <- delitos_mensual |>
 ## Prensa digital (Google News RSS), limpieza NLP y clasificación hacia las 3 modalidades
 
 - **Lógica de scraping RSS/XML (`scraping_google_news.R`):** en lugar de automatizar un navegador sujeto a CAPTCHAs, consulta el canal oficial RSS en una malla de `19` localidades × `57` meses (`2022-01` a `2026-09`) donde haya déficit (`< 4` notas), cruzando con `5` familias booleanas de búsqueda y exclusiones negativas contra homonimias (`-futbol` en Santa Fe, `-venezuela` en San Cristóbal/Ciudad Bolívar, `-universidad` en Antonio Nariño, `-italia` en Bosa). Parsea el XML con `xml2` (`parsear_rss()`), aplica **deduplicación dual** (por URL canónica sin `?utm_...` y por titular normalizado sin tildes/mayúsculas) y valida `confianza_geografica` por mención de barrios $\rightarrow$ **`3.916` noticias únicas**.
-- **Lógica NLP y filtro comparable (`procesamiento_noticias.R`):** genera `localidad_slug` en *snake_case* sin guiones medios (ya que `sentometrics` reserva `--` como separador interno entre diccionario, característica y tiempo); aplica `limpiar_cuerpo_web()` en cadena con `purrr::reduce()` para remover HTML, *cookies* y bloques *"Lea también..."*; y clasifica en cascada **título $\rightarrow$ resumen $\rightarrow$ cuerpo** exigiendo cercanía de 4 palabras, *negative lookaheads* (`rob(?!(ust|ot...))`) y filtro de siniestros viales. De las `3.916` notas recopiladas, `03_analisis_sentometrics.R` selecciona estrictamente las **`993` noticias de las 3 modalidades objetivo** (*hurto a personas*: `736`, *hurto a residencias*: `141`, *hurto de motocicletas*: `116`).
+- **Lógica NLP y filtro comparable (`procesamiento_noticias.R`):** genera `localidad_slug` en *snake_case* sin guiones medios (ya que `sentometrics` reserva `--` como separador interno entre diccionario, característica y tiempo); aplica `limpiar_cuerpo_web()` en cadena con `purrr::reduce()` para remover HTML, *cookies* y bloques *"Lea también..."*; y clasifica en cascada **título $\rightarrow$ resumen $\rightarrow$ cuerpo** exigiendo cercanía de 4 palabras, *negative lookaheads* (`rob(?!(ust|ot...))`) y filtro de siniestros viales. De las `3.916` notas recopiladas, `03_analisis_sentometrics.R` selecciona estrictamente las **`975` noticias de las 3 modalidades objetivo** (*hurto a personas*: `750`, *hurto a residencias*: `141`, *hurto de motocicletas*: `84`).
 
 ```{r}
 #| label: resumen-codigo-noticias
@@ -395,7 +395,7 @@ tibble::tibble(
   ),
   Cobertura = c(
     "19 loc. × 57 meses (2022-01 a 2026-09)",
-    "2022-01 a 2026-09 (3.916 totales -> 993 en 3 hurtos objetivo)",
+    "2022-01 a 2026-09 (3.916 totales -> 975 en 3 hurtos objetivo)",
     "Polígonos oficiales Bogotá D.C."
   )
 ) |>
@@ -1323,7 +1323,7 @@ Como resume la @tbl-sensibilidad-temporal, con los microdatos mensuales de `SIED
 
 # Diagnóstico del corpus y análisis de sentimiento con `sentometrics` {#sec-sentometrics}
 
-Esta sección integra en vivo el código de `scripts/06_descriptivos_corpus.R` y las tres primeras fases de `scripts/03_analisis_sentometrics.R`. Primero auditamos la cobertura de recolección de las `3.916` noticias recopiladas; luego filtramos el subconjunto comparable de las **3 modalidades de hurto objetivo** (`993` noticias) y explicamos paso a paso cómo `sentometrics` puntúa los textos, los pondera mensualmente y construye un diseño parsimonioso de **36 series** (`2 diccionarios × 6 filtros binarios × 3 curvas de memoria`).
+Esta sección integra en vivo el código de `scripts/06_descriptivos_corpus.R` y las tres primeras fases de `scripts/03_analisis_sentometrics.R`. Primero auditamos la cobertura de recolección de las `3.916` noticias recopiladas; luego filtramos el subconjunto comparable de las **3 modalidades de hurto objetivo** (`975` noticias) y explicamos paso a paso cómo `sentometrics` puntúa los textos, los pondera mensualmente y construye un diseño parsimonioso de **36 series** (`2 diccionarios × 6 filtros binarios × 3 curvas de memoria`).
 
 ## Cobertura temporal, geográfica y extensión léxica del corpus
 
@@ -1566,8 +1566,8 @@ La elección de una ventana de **6 meses (`lag = 6`)** responde a tres criterios
 
 Para que el modelo sea parsimonioso y fácil de auditar frente a nuestros `51` meses efectivos de estimación ($M = 36 < N = 51$), evitamos multiplicar combinaciones redundantes y definimos tres ejes limpios que se cruzan entre sí:
 
-1. **Los 2 diccionarios ($\ell$):** combinamos **`nrc_es`** (léxico general del español para capturar miedo, tristeza o calma en el tono periodístico) y **`crimen_es`** (léxico especializado en criminalidad bogotana con 73 términos locales de delito y operatividad policial).
-2. **Los 6 filtros binarios ($k$):** agrupamos las `993` noticias de las tres modalidades objetivo en **3 clústeres territoriales** obtenidos en la Sección 3 (`c_centro`, `c_comercial`, `c_residencial`) y **3 modalidades temáticas exclusivas de los hurtos estudiados** (`tema_hurto_personas`, `tema_hurto_residencias`, `tema_hurto_motos`). Excluimos tanto las variables individuales por localidad (colineales con los clústeres) como los tópicos de otros delitos ajenos al análisis.
+1. **Los 2 diccionarios ($\ell$):** combinamos **`nrc_es`** (léxico general del español para capturar miedo, tristeza o calma en el tono periodístico) y **`crimen_es`** (léxico especializado en criminalidad bogotana con 105 términos locales de delito y operatividad policial).
+2. **Los 6 filtros binarios ($k$):** agrupamos las `975` noticias de las tres modalidades objetivo en **3 clústeres territoriales** obtenidos en la Sección 3 (`c_centro`, `c_comercial`, `c_residencial`) y **3 modalidades temáticas exclusivas de los hurtos estudiados** (`tema_hurto_personas`, `tema_hurto_residencias`, `tema_hurto_motos`). Excluimos tanto las variables individuales por localidad (colineales con los clústeres) como los tópicos de otros delitos ajenos al análisis.
 3. **Los 3 esquemas de memoria temporal ($\tau$, con `lag = 6`):** evaluamos tres velocidades distintas sobre el semestre móvil:
    * **Lineal (`linear`):** asigna peso creciente y uniforme desde hace cinco meses hasta el presente ($b_5 = 4{,}8\%$, $b_4 = 9{,}5\%$, $b_3 = 14{,}3\%$, $b_2 = 19{,}0\%$, $b_1 = 23{,}8\%$ y $b_0 = 28{,}6\%$). Modela un olvido parejo mes a mes.
    * **Exponencial rápido (`exponential0.5`, $\alpha_{\text{Exp}} = 0{,}5$):** concentra más de cuatro quintas partes del peso en el último bimestre ($b_0 = 56{,}9\%$ en el mes presente y $b_1 = 24{,}7\%$ en el anterior, cayendo hasta $b_5 = 0{,}9\%$). Captura reacciones casi inmediatas tras titulares recientes.
@@ -1591,15 +1591,15 @@ En nuestro corpus de las 3 modalidades de hurto en Bogotá, estas tres etapas op
 
 **Etapa 3 (Entre meses):** el promedio mensual se proyecta sobre una ventana móvil de 6 meses (`lag = 6`) con las tres curvas de memoria (`linear`, `exponential0.5` y `beta22`). Esto deja listas las `36` series para que Elastic Net evalúe si las denuncias mensuales de hurto registradas en `SIEDCO.csv` responden más a la coyuntura reciente (`exponential0.5`), a una memoria uniforme (`linear`) o a rezagos intermedios del semestre (`beta22`).
 
-## Construcción del `sento_corpus` objetivo (`993` noticias) y diagnósticos de `corpus_summarize()`
+## Construcción del `sento_corpus` objetivo (`975` noticias) y diagnósticos de `corpus_summarize()`
 
-En esta subsección preparamos el objeto formal `sento_corpus` que alimenta todo el modelado posterior. Para asegurar coherencia estricta entre lo que miden las tasas de delitos y lo que lee el modelo de texto, filtramos primero las **`3.916` noticias recopiladas** para quedarnos únicamente con las **`993` noticias clasificadas en las 3 modalidades de hurto objetivo** (`Hurto a personas`, `Hurto a residencias` y `Hurto de motocicletas`), descartando otros delitos como homicidios, hurto a comercio o notas generales (*No DAI*).
+En esta subsección preparamos el objeto formal `sento_corpus` que alimenta todo el modelado posterior. Para asegurar coherencia estricta entre lo que miden las tasas de delitos y lo que lee el modelo de texto, filtramos primero las **`3.916` noticias recopiladas** para quedarnos únicamente con las **`975` noticias clasificadas en las 3 modalidades de hurto objetivo** (`Hurto a personas`, `Hurto a residencias` y `Hurto de motocicletas`), descartando otros delitos como homicidios, hurto a comercio o notas generales (*No DAI*).
 
 Sobre ese subconjunto limpio definimos **6 variables binarias ($0$ o $1$)** sin guiones medios en sus nombres (`sentometrics` reserva `--` como separador interno): los **3 clústeres territoriales** de $K$-Means (`c_centro`, `c_comercial`, `c_residencial`) y las **3 variables temáticas** validadas directamente sobre la etiqueta `delito_sdscj` (`tema_hurto_personas`, `tema_hurto_residencias`, `tema_hurto_motos`), verificando por código que toda noticia pertenezca exactamente a un clúster y a una modalidad de interés.
 
 ```{r}
 #| label: build-sento-corpus
-## 4.3 Construcción del objeto sento_corpus (993 noticias x 6 features objetivo) ----
+## 4.3 Construcción del objeto sento_corpus (975 noticias x 6 features objetivo) ----
 
 modalidades_objetivo_noticias <- c(
   "Hurto a personas",
@@ -1612,7 +1612,7 @@ df_noticias_modelo <- df_noticias_base |>
   filter(delito_sdscj %in% modalidades_objetivo_noticias)
 
 # Cruzamos cada noticia con el clúster territorial calculado en la Sección 3
-# y creamos el texto combinado (titular + resumen + primeros 800 caracteres del cuerpo)
+# y creamos el texto combinado (deduplicando titular/resumen/cuerpo)
 df_base_corpus <- df_noticias_modelo |>
   left_join(
     df_clusters |> select(localidad, cluster_id, cluster_nombre),
@@ -1623,8 +1623,20 @@ df_base_corpus <- df_noticias_modelo |>
     date  = as.Date(fecha),
     texts = str_squish(paste(
       coalesce(titulo, ""),
-      coalesce(resumen, ""),
-      str_sub(coalesce(cuerpo, ""), 1, 800),
+      if_else(
+        coalesce(resumen, "") == "" |
+          str_starts(
+            str_to_lower(str_squish(coalesce(resumen, ""))),
+            stringr::fixed(str_to_lower(str_sub(str_squish(coalesce(titulo, "")), 1, 35)))
+          ),
+        "",
+        coalesce(resumen, "")
+      ),
+      if_else(
+        coalesce(cuerpo, "") == coalesce(resumen, ""),
+        "",
+        str_sub(coalesce(cuerpo, ""), 1, 800)
+      ),
       sep = ". "
     )),
     # 3 variables binarias para los clústeres de K-Means
@@ -1668,7 +1680,7 @@ cat(
 print(table(Modalidad = df_base_corpus$delito_sdscj))
 ```
 
-Con `corpus_sento` listo en memoria, el siguiente bloque audita la distribución mensual de esas `993` noticias objetivo a lo largo de los `57` meses de estudio (enero de 2022 a septiembre de 2026) mediante `corpus_summarize()`, verificando que la muestra filtrada no deje meses vacíos antes de construir las series temporales.
+Con `corpus_sento` listo en memoria, el siguiente bloque audita la distribución mensual de esas `975` noticias objetivo a lo largo de los `57` meses de estudio (enero de 2022 a septiembre de 2026) mediante `corpus_summarize()`, verificando que la muestra filtrada no deje meses vacíos antes de construir las series temporales.
 
 ```{r}
 #| label: fig-corpus-summarize-docs
@@ -1683,7 +1695,7 @@ summary_anio <- suppressWarnings(sentometrics::corpus_summarize(corpus_sento, by
 p_fig8 <- summary_mes$plots$doc_plot +
   labs(
     title    = "Evolución Mensual del Corpus Objetivo (3 Modalidades de Hurto)",
-    subtitle = "Diagnóstico temporal del objeto sento_corpus (993 noticias, ene. 2022-sep. 2026)",
+    subtitle = "Diagnóstico temporal del objeto sento_corpus (975 noticias, ene. 2022-sep. 2026)",
     x        = "Fecha (mes)",
     y        = "Número de documentos por mes",
     caption  = "Fuente: diagnóstico S3 con sentometrics::corpus_summarize()."
@@ -1741,22 +1753,22 @@ La subsección 4.4 implementa la Fase 2 de `scripts/03_analisis_sentometrics.R` 
 | Nombre del recurso/objeto | Tipo | Contenido/Estructura | Propósito analítico |
 | :--- | :--- | :--- | :--- |
 | `nrc_es_crudo` / `lex_nrc_es` (`nrc_es`) | Diccionario general de polaridad en español | `data.frame` con columnas `x` (palabra simple en minúsculas, sin espacios y de más de una letra) e `y` (puntaje neto promedio en $[-1{,}0, +1{,}0]$ distinto de cero), depurado a partir de las categorías `positive` y `negative` del diccionario NRC de `{syuzhet}`. | Capturar el tono emocional general del texto periodístico (temor, alarma, calma o confianza) en español estándar y servir como línea base de polaridad amplia. |
-| `lex_crimen_bogota` (`crimen_es`) | Léxico especializado de dominio (seguridad urbana y crimen en Bogotá) | `data.frame` con 73 términos locales en columnas `x` e `y` ($y \in [-1{,}0, +0{,}9]$): asigna pesos negativos ($-1{,}0$ a $-0{,}4$) a delitos y violencia (*homicidio, sicariato, fleteo, escopolamina, cosquilleo, raponazo, rompevidrios, apartamenteros, extorsión*) y pesos positivos ($+0{,}4$ a $+0{,}9$) a acciones de control institucional (*captura, desarticulación, incautación, esclarecimiento, rescate, megatoma*). | Resolver la ceguera de los diccionarios traducidos frente a la jerga delictiva bogotana y distinguir en una misma cobertura entre hechos violentos (que restan al índice) y resultados operativos policiales o judiciales (que suman). |
+| `lex_crimen_bogota` (`crimen_es`) | Léxico especializado de dominio (seguridad urbana y crimen en Bogotá) | `data.frame` con 105 términos locales en columnas `x` e `y` ($y \in [-1{,}0, +0{,}9]$): asigna pesos negativos ($-1{,}0$ a $-0{,}4$) a delitos y violencia (*homicidio, sicariato, fleteo, escopolamina, cosquilleo, raponazo, rompevidrios, apartamenteros, extorsión*) y pesos positivos ($+0{,}4$ a $+0{,}9$) a acciones de control institucional (*captura, desarticulación, incautación, esclarecimiento, rescate, megatoma*). | Resolver la ceguera de los diccionarios traducidos frente a la jerga delictiva bogotana y distinguir en una misma cobertura entre hechos violentos (que restan al índice) y resultados operativos policiales o judiciales (que suman). |
 | `tabla_valence_es` (`valenceIn`) | Tabla de modificadores contextuales de valencia | `data.frame` de 30 conectores y adverbios en español con columnas `x` (término), `y` (factor multiplicador) y `t` (categoría entera $1\dots 4$): **negadores** ($t = 1, y = -1{,}0$: *no, nunca, jamás, sin, ni, ningún*), **amplificadores** ($t = 2, y \in \{1{,}5, 1{,}8\}$: *muy, gravemente, brutalmente, masivamente*), **atenuadores** ($t = 3, y \in \{0{,}2, 0{,}4\}$: *poco, apenas, levemente, casi*) y **adversativos** ($t = 4, y = -1{,}0$: *pero, aunque, obstante, embargo*). | Ajustar el signo y la magnitud de cada palabra polar según su vecindad sintáctica inmediata (como se formuló en la @eq-sent-doc), evitando errores frecuentes como puntuar positivamente *"operativo sin capturas"* o subestimar *"brutalmente atacado"*. |
 | `lexicons_es` | Contenedor compuesto de diccionarios y valencia (`sento_lexicons`) | Objeto S3 validado por `sentometrics::sento_lexicons()` que integra en una sola lista los dos diccionarios (`nrc_es` y `crimen_es`) acoplados a la regla contextual `valenceIn = tabla_valence_es`. | Garantizar la unicidad de tokens y suministrar a `compute_sentiment()` y `sento_measures()` el motor léxico dual listo para evaluar los documentos en paralelo bajo ambos vocabularios. |
-| `sentiment_scores` y `sentiment_tfidf` | Matrices documentales de polaridad (`sentiment`) | Objetos S3 (`data.table` de $993$ documentos $\times$ $15$ columnas: `id`, `date`, `word_count` y $2 \times 6$ combinaciones diccionario-característica) calculados respectivamente con `how = "proportionalPol"` (especificación principal) y `how = "TFIDF"` (prueba de sensibilidad). | Cuantificar la intensidad emocional de cada noticia de hurto controlando por el número de palabras polares (`proportionalPol`) y verificar la estabilidad del ordenamiento frente a `TFIDF`. |
-| `df_sent_doc` y `df_noticias_enriquecida` | Tablas consolidadas de polaridad por artículo (`tibble`) | `tibble` de `993` filas (las 3 modalidades objetivo) que recupera `score_nrc_es`, `score_crimen_es`, su promedio equiponderado (`sentimiento_score`), `score_tfidf_compuesto`, el clúster territorial y la clasificación `sentimiento_categoria` (`Negativo` $< -0{,}02$, `Positivo` $> +0{,}02$, `Neutro` en $[-0{,}02, +0{,}02]$). | Unificar información textual, geográfica y de sentimiento de las noticias objetivo para alimentar los descriptivos anuales, la selección de titulares extremos y la app Shiny. |
+| `sentiment_scores` y `sentiment_tfidf` | Matrices documentales de polaridad (`sentiment`) | Objetos S3 (`data.table` de $975$ documentos $\times$ $15$ columnas: `id`, `date`, `word_count` y $2 \times 6$ combinaciones diccionario-característica) calculados respectivamente con `how = "proportionalPol"` (especificación principal) y `how = "TFIDF"` (prueba de sensibilidad). | Cuantificar la intensidad emocional de cada noticia de hurto controlando por el número de palabras polares (`proportionalPol`) y verificar la estabilidad del ordenamiento frente a `TFIDF`. |
+| `df_sent_doc` y `df_noticias_enriquecida` | Tablas consolidadas de polaridad por artículo (`tibble`) | `tibble` de `975` filas (las 3 modalidades objetivo) que recupera `score_nrc_es`, `score_crimen_es`, su promedio equiponderado (`sentimiento_score`), `score_tfidf_compuesto`, el clúster territorial y la clasificación `sentimiento_categoria` (`Negativo` $< -0{,}02$, `Positivo` $> +0{,}02$, `Neutro` en $[-0{,}02, +0{,}02]$). | Unificar información textual, geográfica y de sentimiento de las noticias objetivo para alimentar los descriptivos anuales, la selección de titulares extremos y la app Shiny. |
 
 : Resumen de los recursos léxicos, modificadores contextuales y objetos de polaridad documental construidos en la Sección 4.4 {#tbl-recursos-lexicos}
 
-El siguiente bloque construye los recursos de la @tbl-recursos-lexicos y calcula la polaridad individual de las `993` noticias objetivo contenidas en `corpus_sento`. Como los tres clústeres territoriales (`c_centro`, `c_comercial` y `c_residencial`) forman una partición exhaustiva y mutuamente excluyente de las 19 localidades, sumar esas tres columnas devuelve el puntaje documental completo de cada artículo en cada diccionario. Adicionalmente, evaluamos los mismos diccionarios sobre una tabla auxiliar (`df_noticias_ref_corpus`) de las `3.916` notas únicamente para mantener la columna de contraste global en las comparaciones espaciales de la Sección 6.3.
+El siguiente bloque construye los recursos de la @tbl-recursos-lexicos y calcula la polaridad individual de las `975` noticias objetivo contenidas en `corpus_sento`. Como los tres clústeres territoriales (`c_centro`, `c_comercial` y `c_residencial`) forman una partición exhaustiva y mutuamente excluyente de las 19 localidades, sumar esas tres columnas devuelve el puntaje documental completo de cada artículo en cada diccionario. Adicionalmente, evaluamos los mismos diccionarios sobre una tabla auxiliar (`df_noticias_ref_corpus`) de las `3.916` notas únicamente para mantener la columna de contraste global en las comparaciones espaciales de la Sección 6.3.
 
 Las funciones principales empleadas en este bloque cumplen cuatro tareas:
 
 * `syuzhet::get_sentiment_dictionary("nrc", language = "spanish")`: carga el léxico general en español para depurar palabras simples con carga positiva o negativa neta.
 * `tibble::tribble()`: declara fila por fila el vocabulario especializado `lex_crimen_bogota` y los modificadores `tabla_valence_es`, dejando auditable el peso de cada palabra y conector.
 * `sentometrics::sento_lexicons()`: valida la unicidad de tokens y compila ambos diccionarios junto con `valenceIn`.
-* `sentometrics::compute_sentiment()`: puntúa las `993` noticias de `corpus_sento` aplicando reglas de vecindad sintáctica bajo `proportionalPol` y `TFIDF`, antes de calcular la correlación entre ambos métodos y etiquetar cada artículo como `Negativo`, `Neutro` o `Positivo`.
+* `sentometrics::compute_sentiment()`: puntúa las `975` noticias de `corpus_sento` aplicando reglas de vecindad sintáctica bajo `proportionalPol` y `TFIDF`, antes de calcular la correlación entre ambos métodos y etiquetar cada artículo como `Negativo`, `Neutro` o `Positivo`.
 
 ```{r}
 #| label: lexicos-y-sentimiento
@@ -1921,7 +1933,7 @@ comp_metodo <- list(
   media_combinada = mean(df_sent_doc$sentimiento_score, na.rm = TRUE)
 )
 
-# Enriquecemos las 993 noticias objetivo con su puntaje neto, su categoría y su clúster
+# Enriquecemos las 975 noticias objetivo con su puntaje neto, su categoría y su clúster
 df_noticias_enriquecida <- df_noticias_modelo |>
   mutate(id = paste0("doc_", row_number())) |>
   left_join(df_sent_doc, by = "id") |>
@@ -1968,14 +1980,14 @@ df_noticias_ref_corpus <- df_noticias_base |>
   )
 
 cat(
-  "Correlación entre proportionalPol y TFIDF (993 noticias):", round(comp_metodo$correlacion_propPol_tfidf, 4), "\n",
+  "Correlación entre proportionalPol y TFIDF (975 noticias):", round(comp_metodo$correlacion_propPol_tfidf, 4), "\n",
   "Media léxico general (nrc_es):", round(comp_metodo$media_nrc_es, 4), "\n",
   "Media léxico criminalidad (crimen_es):", round(comp_metodo$media_crimen_es, 4), "\n",
   "Media compuesta:", round(comp_metodo$media_combinada, 4), "\n"
 )
 ```
 
-Al comparar ambos diccionarios sobre las `993` noticias objetivo se aprecia por qué conviene mantenerlos juntos: el diccionario general `nrc_es` tiene una media cercana a la neutralidad (`r round(comp_metodo$media_nrc_es, 4)`), mientras que el vocabulario especializado `crimen_es` capta con nitidez el tono negativo de los hurtos (`r round(comp_metodo$media_crimen_es, 4)`). A su vez, `proportionalPol` mantiene una correlación positiva de `r round(comp_metodo$correlacion_propPol_tfidf, 4)` frente al esquema alternativo `TFIDF`.
+Al comparar ambos diccionarios sobre las `975` noticias objetivo se aprecia por qué conviene mantenerlos juntos: el diccionario general `nrc_es` tiene una media cercana a la neutralidad (`r round(comp_metodo$media_nrc_es, 4)`), mientras que el vocabulario especializado `crimen_es` capta con nitidez el tono negativo de los hurtos (`r round(comp_metodo$media_crimen_es, 4)`). A su vez, `proportionalPol` mantiene una correlación positiva de `r round(comp_metodo$correlacion_propPol_tfidf, 4)` frente al esquema alternativo `TFIDF`.
 
 Con los puntajes individuales calculados, la siguiente tabla resume cada año entre `2022` y septiembre de `2026`. En lugar de agrupar las `11` categorías DAI generales del scraping, el resumen se enfoca en las **3 modalidades de hurto objetivo** que coinciden con `SIEDCO.csv` (*hurto a personas*, *hurto a residencias* y *hurto de motocicletas*), mostrando tanto el volumen total recopilado como el subconjunto exacto que entra a `sentometrics`, su cobertura en las 19 localidades, la extensión de texto y el sentimiento neto promedio.
 
@@ -2027,11 +2039,11 @@ knitr::kable(
 )
 ```
 
-El siguiente bloque desagrega el tono de esas `993` noticias objetivo en proporciones porcentuales (`Negativo`, `Neutro` y `Positivo`) por año, haciendo comparables los años completos (`2022–2025`) frente al corte a septiembre de `2026`.
+El siguiente bloque desagrega el tono de esas `975` noticias objetivo en proporciones porcentuales (`Negativo`, `Neutro` y `Positivo`) por año, haciendo comparables los años completos (`2022–2025`) frente al corte a septiembre de `2026`.
 
 ```{r}
 #| label: fig-tono-anual
-#| fig-cap: "Distribución porcentual anual de polaridad en las 993 noticias de las 3 modalidades objetivo (2022-septiembre de 2026)"
+#| fig-cap: "Distribución porcentual anual de polaridad en las 975 noticias de las 3 modalidades objetivo (2022-septiembre de 2026)"
 #| fig-alt: "Gráfico de barras agrupadas por año que compara el porcentaje de noticias negativas, neutras y positivas entre 2022 y 2026 sobre las tres modalidades objetivo."
 #| fig-width: 9
 #| fig-height: 5
@@ -2059,7 +2071,7 @@ p_fig7 <- ggplot(tono_por_anio, aes(x = factor(año), y = pct, fill = sentimient
   scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +
   labs(
     title    = "Distribución Anual del Tono en las 3 Modalidades Objetivo",
-    subtitle = "Porcentaje de artículos según categoría de polaridad (993 noticias, 2022-sep. 2026)",
+    subtitle = "Porcentaje de artículos según categoría de polaridad (975 noticias, 2022-sep. 2026)",
     x        = "Año",
     y        = "% de noticias objetivo",
     fill     = "Polaridad",
@@ -2070,7 +2082,7 @@ p_fig7 <- ggplot(tono_por_anio, aes(x = factor(año), y = pct, fill = sentimient
 print(p_fig7)
 ```
 
-Para cerrar la subsección 4.4, extraemos los artículos con puntajes de polaridad más extremos mediante `sentometrics::peakdocs()` sobre el corpus objetivo (`993` noticias) y validamos cualitativamente si los extremos negativos y positivos corresponden realmente a crónicas de violencia o a noticias de capturas y recuperación de bienes.
+Para cerrar la subsección 4.4, extraemos los artículos con puntajes de polaridad más extremos mediante `sentometrics::peakdocs()` sobre el corpus objetivo (`975` noticias) y validamos cualitativamente si los extremos negativos y positivos corresponden realmente a crónicas de violencia o a noticias de capturas y recuperación de bienes.
 
 ```{r}
 #| label: tbl-peakdocs
@@ -2190,7 +2202,7 @@ ggplot(df_extremos_viz, aes(x = sentimiento_score, y = etiqueta_ord, color = lad
     subtitle = "Comparación entre los 6 titulares más adversos y los 6 más favorables",
     x        = "Puntaje neto compuesto (sentimiento_score)",
     y        = NULL,
-    caption  = "Fuente: cómputo S3 con sentometrics::peakdocs() sobre 993 noticias."
+    caption  = "Fuente: cómputo S3 con sentometrics::peakdocs() sobre 975 noticias."
   ) +
   tema_limpio +
   theme(
@@ -2203,7 +2215,7 @@ La lectura conjunta de la @tbl-peakdocs y la @fig-peakdocs-extremos confirma por
 
 ## Series temporales multidimensionales, índice global y fechas críticas
 
-En la subsección 4.5 ejecutamos la Fase 3 de `scripts/03_analisis_sentometrics.R` y reunimos los puntajes individuales de las `993` noticias objetivo en un panel mensual continuo de **$2 \times 6 \times 3 = 36$ series de sentimiento**. Como paso previo auditable, la @tbl-parametros-ctr-agg documenta en detalle qué controla cada parámetro de `sentometrics::ctr_agg()`.
+En la subsección 4.5 ejecutamos la Fase 3 de `scripts/03_analisis_sentometrics.R` y reunimos los puntajes individuales de las `975` noticias objetivo en un panel mensual continuo de **$2 \times 6 \times 3 = 36$ series de sentimiento**. Como paso previo auditable, la @tbl-parametros-ctr-agg documenta en detalle qué controla cada parámetro de `sentometrics::ctr_agg()`.
 
 | Parámetro en `ctr_agg()` | Valor en nuestro proyecto | Significado y función en el cálculo |
 | :--- | :--- | :--- |
@@ -3273,7 +3285,7 @@ renderizar_matriz_4x2(
 )
 ```
 
-La @fig-mapa-delitos-sentimiento cruza las denuncias por cada 100.000 habitantes frente al sentimiento neto promedio (`sentimiento_score`) de las noticias publicadas sobre cada localidad y modalidad. Solo en hurto de motocicletas Usme aparece en gris claro porque no registró artículos en esa categoría (`0` notas); en hurto a residencias todas las 19 localidades cuentan con al menos un artículo.
+La @fig-mapa-delitos-sentimiento cruza las denuncias por cada 100.000 habitantes frente al sentimiento neto promedio (`sentimiento_score`) de las noticias publicadas sobre cada localidad y modalidad. Solo en hurto de motocicletas tres localidades (`Fontibón`, `La Candelaria` y `Usme`) aparecen en gris claro porque no registraron artículos en esa categoría (`0` notas); en hurto a residencias todas las 19 localidades cuentan con al menos un artículo.
 
 ```{r}
 #| label: fig-mapa-delitos-sentimiento
@@ -3340,15 +3352,15 @@ En las tres matrices (@fig-mapa-desajuste-espacial, @fig-mapa-desajuste-conteos 
 Para leer bien esas dos columnas, conviene distinguir qué representa cada tono de azul:
 
 * En @fig-mapa-desajuste-espacial y @fig-mapa-desajuste-conteos, el azul oscuro indica pocas noticias (en tasa por 100.000 habitantes o en conteo acumulado) y el aguamarina claro indica mayor cantidad de artículos.
-* En @fig-mapa-delitos-sentimiento, en cambio, la barra derecha mide el sentimiento neto promedio (`sentimiento_score`, en $[-1, +1]$) calculado con `nrc_es`, `crimen_es` y `valenceIn`. Las palabras sobre hurtos y violencia restan y producen valores negativos; las notas sobre capturas, recuperaciones u operativos policiales suman y acercan el puntaje a cero o lo vuelven positivo. Como la barra ordena los números de menor a mayor, el azul oscuro señala el promedio más negativo (localidades donde predominan los reportes de robos), el azul claro o aguamarina indica un tono menos negativo o positivo, y el gris claro marca las celdas con cero artículos en esa modalidad (Usme en residencias y motocicletas).
+* En @fig-mapa-delitos-sentimiento, en cambio, la barra derecha mide el sentimiento neto promedio (`sentimiento_score`, en $[-1, +1]$) calculado con `nrc_es`, `crimen_es` y `valenceIn`. Las palabras sobre hurtos y violencia restan y producen valores negativos; las notas sobre capturas, recuperaciones u operativos policiales suman y acercan el puntaje a cero o lo vuelven positivo. Como la barra ordena los números de menor a mayor, el azul oscuro señala el promedio más negativo (localidades donde predominan los reportes de robos), el azul claro o aguamarina indica un tono menos negativo o positivo, y el gris claro marca las celdas con cero artículos en esa modalidad (`Fontibón`, `La Candelaria` y `Usme` en motocicletas).
 
 Esta lectura explica por qué varias localidades residenciales e intermedias se ven más oscuras que el centro en @fig-mapa-delitos-sentimiento. En hurto a personas (`r fmt_es_6(n_pers_6, 0)` notas) y en el total de tres modalidades (`r fmt_es_6(n_3mod_6, 0)` notas), las 19 localidades tienen promedios negativos (de `r fmt_es_6(rango_sent_3mod_6[1], 3)` a `r fmt_es_6(rango_sent_3mod_6[2], 3)` en el agregado). Localidades como Tunjuelito (`r fmt_es_6(get_sp_6("Tunjuelito", "s_mean"), 3)`, con `r fmt_es_6(get_sp_6("Tunjuelito", "pct_neg"), 1)` % de notas negativas y `r fmt_es_6(get_sp_6("Tunjuelito", "pct_pos"), 1)` % positivas), Teusaquillo (`r fmt_es_6(get_sp_6("Teusaquillo", "s_mean"), 3)`, con `r fmt_es_6(get_sp_6("Teusaquillo", "pct_neg"), 1)` % negativas), Fontibón (`r fmt_es_6(get_sp_6("Fontibón", "s_mean"), 3)`), Puente Aranda (`r fmt_es_6(get_sp_6("Puente Aranda", "s_mean"), 3)`) y Kennedy (`r fmt_es_6(get_sp_6("Kennedy", "s_mean"), 3)`) aparecen en azul oscuro porque casi toda su prensa en esa categoría trata sobre atracos. En corredores céntricos y en localidades como La Candelaria (`r fmt_es_6(get_sp_6("La Candelaria", "s_mean"), 3)`, con `r fmt_es_6(get_sp_6("La Candelaria", "pct_pos"), 1)` % de notas positivas), Antonio Nariño (`r fmt_es_6(get_sp_6("Antonio Nariño", "s_mean"), 3)`, `r fmt_es_6(get_sp_6("Antonio Nariño", "pct_pos"), 1)` % positivas), Suba (`r fmt_es_6(get_sp_6("Suba", "s_mean"), 3)`, `r fmt_es_6(get_sp_6("Suba", "pct_pos"), 1)` % positivas), Chapinero (`r fmt_es_6(get_sp_6("Chapinero", "s_mean"), 3)`) y Santa Fe (`r fmt_es_6(get_sp_6("Santa Fe", "s_mean"), 3)`), las notas de capturas y balances policiales compensan parte de los titulares de robo y suben el promedio hacia cero. Al coincidir tasas altas de denuncia en el centro con puntajes menos negativos, la correlación lineal $r$ entre tasa delictiva y sentimiento resulta positiva ($r = `r fmt_es_6(corr_pers_sent_6, 3)`$ en personas y $r = `r fmt_es_6(corr_3mod_sent_6, 3)`$ en las tres modalidades).
 
-En hurto a residencias (`r fmt_es_6(n_resid_6, 0)` notas) y hurto de motocicletas (`r fmt_es_6(n_motos_6, 0)` notas), varias localidades tienen entre una y cuatro notas en todo el periodo. Con tan pocos casos, un par de artículos mueven el promedio por encima o muy por debajo de la media distrital: en motocicletas, Santa Fe promedia `+0,625` sobre `2` artículos sobre recuperación de motos y el hallazgo de un taller clandestino, Puente Aranda marca `+0,295` sobre `4` notas (tres de ellas sobre capturas, recuperación o robo frustrado) y Fontibón cae a `-0,900` por una sola nota de hurto. En residencias, Santa Fe obtiene `+0,500` a partir de un único artículo cuya composición léxica dio puntaje positivo. Conviene leer la @fig-mapa-delitos-sentimiento junto con los conteos de la @fig-mapa-desajuste-conteos y la @tbl-correlacion-modalidades antes de interpretar casos aislados.
+En hurto a residencias (`r fmt_es_6(n_resid_6, 0)` notas) y hurto de motocicletas (`r fmt_es_6(n_motos_6, 0)` notas), varias localidades tienen entre una y cuatro notas en todo el periodo. Con tan pocos casos, un par de artículos mueven el promedio por encima o muy por debajo de la media distrital: en motocicletas, Santa Fe promedia `+0,625` sobre `2` artículos sobre recuperación de motos y el hallazgo de un taller clandestino, Puente Aranda marca `+0,150` sobre `3` notas (robo frustrado, recuperación e incautación de arma y captura) y Teusaquillo cae a `-0,722` sobre `2` artículos negativos (mientras `Fontibón`, `La Candelaria` y `Usme` registran `0` notas). En residencias, Santa Fe obtiene `+0,500` a partir de un único artículo cuya composición léxica dio puntaje positivo. Conviene leer la @fig-mapa-delitos-sentimiento junto con los conteos de la @fig-mapa-desajuste-conteos y la @tbl-correlacion-modalidades antes de interpretar casos aislados.
 
 ```{r}
 #| label: tbl-correlacion-modalidades
-#| tbl-cap: "Resumen estadístico y correlación espacial entre tasas de hurtos (por 100.000 hab.) y las tres métricas periodísticas por localidad según modalidad (n = 19 localidades; n = 18 con tono en motos)"
+#| tbl-cap: "Resumen estadístico y correlación espacial entre tasas de hurtos (por 100.000 hab.) y las tres métricas periodísticas por localidad según modalidad (n = 19 localidades; n = 16 con tono en motos)"
 ## 6.6 Métricas y correlación espacial por modalidad en tasas, conteos y sentimiento ----
 datos_corr_mod <- sf::st_drop_geometry(geo_bogota_modalidades)
 
@@ -3414,7 +3426,7 @@ Al cruzar las tres comparaciones de la @tbl-correlacion-modalidades con las figu
 Para cerrar el contraste espacial con rigor multivariado, evaluamos si las 19 localidades urbanas se agrupan de la misma forma al clasificar su **tono mediático** calculado con `sentometrics` frente a los tres clústeres de hurtos obtenidos en la Sección 3 (@sec-kmeans). Dos decisiones de diseño garantizan la validez del ejercicio:
 
 1. **Cero circularidad:** los puntajes documentales `score_nrc_es`, `score_crimen_es` y `sentimiento_categoria` sobre las `r fmt_es_6(n_3mod_6, 0)` noticias objetivo provienen exclusivamente del texto y los léxicos de `sentometrics` (`compute_sentiment()`), sin incorporar las etiquetas territoriales de hurtos.
-2. **Elección de dimensiones frente al espejo por 3 modalidades:** agrupar directamente el sentimiento desagregado por modalidad (`sent_personas`, `sent_residencias`, `sent_motos`, Especificación **E**) deja fuera a **Usme** (`0` noticias de motocicletas, `18/19` localidades) y vuelve inestable la distancia euclidiana por localidades con una o dos notas (Santa Fe queda aislada en un grupo `17 / 1` con $\text{ARI}_{\text{KM–PAM}} = 0{,}028$). Por ello adoptamos como especificación principal el **perfil de sentimiento puro** sobre las `19` localidades completas (**Especificación A**: `sent_nrc`, `sent_crimen` y `prop_neg`, estandarizados con `{recipes}` en `Z-score` bajo los mismos parámetros `nstart = 50` y `set.seed(20261014)`), y lo contrastamos contra las variantes **B**, **D**, **E** y un **control de volumen de cobertura per cápita** en las tres modalidades (**Especificación F**).
+2. **Elección de dimensiones frente al espejo por 3 modalidades:** agrupar directamente el sentimiento desagregado por modalidad (`sent_personas`, `sent_residencias`, `sent_motos`, Especificación **E**) deja fuera a **tres localidades** (`Fontibón`, `La Candelaria` y `Usme` con `0` noticias de motocicletas, `16/19` localidades) y vuelve inestable la distancia euclidiana por localidades con una o dos notas (en $K = 2$, Santa Fe queda aislada en un grupo `15 / 1` con $\text{ARI}_{\text{KM–PAM}} = 0{,}036$). Por ello adoptamos como especificación principal el **perfil de sentimiento puro** sobre las `19` localidades completas (**Especificación A**: `sent_nrc`, `sent_crimen` y `prop_neg`, estandarizados con `{recipes}` en `Z-score` bajo los mismos parámetros `nstart = 50` y `set.seed(20261014)`), y lo contrastamos contra las variantes **B**, **D**, **E** y un **control de volumen de cobertura per cápita** en las tres modalidades (**Especificación F**).
 
 ```{r}
 #| label: tbl-contraste-clusters-sentimiento
@@ -3557,11 +3569,20 @@ evaluar_espec_6 <- function(df_base, codigo, etiqueta, vars, k_eval) {
   })
 }
 
+locs_na_6 <- matriz_contraste_6 |>
+  filter(is.na(sent_personas) | is.na(sent_residencias) | is.na(sent_motos)) |>
+  pull(localidad)
+etiqueta_e_6 <- if (length(locs_na_6) > 0L) {
+  sprintf("Sentimiento por 3 modalidades (%d loc., %s = NA)", nrow(matriz_contraste_6) - length(locs_na_6), paste(locs_na_6, collapse = "/"))
+} else {
+  sprintf("Sentimiento por 3 modalidades (%d loc.)", nrow(matriz_contraste_6))
+}
+
 tabla_contraste_clusters <- bind_rows(
   evaluar_espec_6(matriz_contraste_6, "A", "Sentimiento puro (nrc_es + crimen_es + % neg.)", c("sent_nrc", "sent_crimen", "prop_neg"), c(2L, 3L)),
   evaluar_espec_6(matriz_contraste_6, "B", "Dos léxicos puros (nrc_es + crimen_es)", c("sent_nrc", "sent_crimen"), c(2L, 3L)),
   evaluar_espec_6(matriz_contraste_6, "D", "Sentimiento + tasa de cobertura (/100k)", c("sent_nrc", "sent_crimen", "prop_neg", "tasa_noti_100k"), c(3L)),
-  evaluar_espec_6(matriz_contraste_6, "E", "Sentimiento por 3 modalidades (Usme = NA)", c("sent_personas", "sent_residencias", "sent_motos"), c(2L, 3L)),
+  evaluar_espec_6(matriz_contraste_6, "E", etiqueta_e_6, c("sent_personas", "sent_residencias", "sent_motos"), c(2L, 3L)),
   evaluar_espec_6(matriz_contraste_6, "F", "Control: tasas cobertura prensa 3 mod. (/100k)", c("tasa_noti_personas", "tasa_noti_resid", "tasa_noti_motos"), c(3L))
 )
 
@@ -3664,7 +3685,7 @@ knitr::kable(tabla_contingencia_sent, align = c("l", "r", "r", "r", "r"))
 ```{r}
 #| label: fig-mapa-hurto-vs-sentimiento
 #| fig-cap: "Contraste geográfico entre los clústeres territoriales de hurtos SIEDCO (izquierda) y los clústeres de sentimiento puro de sentometrics (derecha; K = 3, Z-score)"
-#| fig-alt: "Dos mapas coropléticos de las 19 localidades urbanas de Bogotá colocados lado a lado. El mapa izquierdo clasifica los perfiles de hurto SIEDCO (13 Residencial y Periférico, 5 Céntrico e Institucional y 1 Comercial y Automotor en Los Mártires). El mapa derecho clasifica el sentimiento puro de sentometrics en tres grupos (10 Tono moderado, 6 Tono adverso criminológico y 3 Tono muy adverso en Fontibón, Rafael Uribe Uribe y Tunjuelito), evidenciando que las fronteras de tono mediático no reproducen la estructura céntrica de los hurtos (ARI = -0,103, Fisher p = 0,808)."
+#| fig-alt: "Dos mapas coropléticos de las 19 localidades urbanas de Bogotá colocados lado a lado. El mapa izquierdo clasifica los perfiles de hurto SIEDCO (13 Residencial y Periférico, 5 Céntrico e Institucional y 1 Comercial y Automotor en Los Mártires). El mapa derecho clasifica el sentimiento puro de sentometrics en tres grupos (9 Tono moderado, 6 Tono adverso criminológico y 4 Tono muy adverso en Fontibón, Kennedy, Teusaquillo y Tunjuelito), evidenciando que las fronteras de tono mediático no reproducen la estructura céntrica de los hurtos (ARI = -0,077, Fisher p = 1,000)."
 #| fig-width: 10.6
 #| fig-height: 6.8
 ### 6.7.4 Mapa comparativo lado a lado (cowplot + sf + ggrepel) ----
@@ -3728,6 +3749,8 @@ p_izq_6 <- ggplot(geo_contraste_6) +
   ) +
   tema_contraste_6
 
+reparto_sent_6 <- paste(sort(as.integer(table(df_clusters_sentimiento$cluster_sent_nombre)), decreasing = TRUE), collapse = " / ")
+
 p_der_6 <- ggplot(geo_contraste_6) +
   geom_sf(aes(fill = cluster_sent_nombre), color = "white", linewidth = 0.35) +
   geom_label_repel(
@@ -3744,9 +3767,11 @@ p_der_6 <- ggplot(geo_contraste_6) +
   scale_fill_manual(values = paleta_sent_6, name = "Perfil sentometrics (tono puro)") +
   labs(
     title    = "B. Clústeres de sentimiento (K = 3)",
-    subtitle = sprintf("Silueta = %s · 0 negativas (10 / 6 / 3)", fmt_es_6(fila_a3_6$silueta_media, 3))
+    subtitle = sprintf("Silueta = %s · 0 negativas (%s)", fmt_es_6(fila_a3_6$silueta_media, 3), reparto_sent_6)
   ) +
   tema_contraste_6
+
+p_izq_6 <- p_izq_6
 
 encabezado_6 <- cowplot::ggdraw() +
   cowplot::draw_label(
@@ -3767,7 +3792,7 @@ encabezado_6 <- cowplot::ggdraw() +
 
 pie_6 <- cowplot::ggdraw() +
   cowplot::draw_label(
-    "Fuente: SIEDCO (SDSCJ), SDS y sentometrics (993 notas objetivo, ene. 2022 - sept. 2026). K-Means Z-score ({recipes}, nstart = 50).",
+    sprintf("Fuente: SIEDCO (SDSCJ), SDS y sentometrics (%d notas objetivo, ene. 2022 - sept. 2026). K-Means Z-score ({recipes}, nstart = 50).", nrow(df_noticias_enriquecida)),
     size = 7.8, x = 0.5, y = 0.5, hjust = 0.5, colour = "#64748B"
   )
 
@@ -3784,7 +3809,7 @@ La @tbl-contraste-clusters-sentimiento, la @tbl-contingencia-hurto-sentimiento y
 
 1. **Los clústeres de sentimiento puro son estadísticamente independientes de los clústeres de hurtos:** en la Especificación **A** (`nrc_es`, `crimen_es` y `%` de notas negativas), tanto en $K = 2$ (silueta `r fmt_es_6(fila_a2_6$silueta_media, 3)`, $\text{ARI} = `r fmt_es_6(fila_a2_6$ari_vs_hurtos, 3)`$, Fisher $p = `r fmt_es_6(fila_a2_6$fisher_p, 3)`$) como en $K = 3$ (silueta `r fmt_es_6(fila_a3_6$silueta_media, 3)`, `0` siluetas negativas, estabilidad $\text{ARI}_{\text{KM–AGNES}} = `r fmt_es_6(fila_a3_6$ari_km_vs_agnes, 3)`$ y $\text{ARI}_{\text{KM–PAM}} = `r fmt_es_6(fila_a3_6$ari_km_vs_pam, 3)`$), la concordancia con la partición de hurtos es nula ($\text{ARI} = `r fmt_es_6(fila_a3_6$ari_vs_hurtos, 3)`$, $\text{NMI} = `r fmt_es_6(fila_a3_6$nmi_vs_hurtos, 3)`$, Fisher $p = `r fmt_es_6(fila_a3_6$fisher_p, 3)`$). La prueba de Mantel sobre matrices de distancia (`9.999` permutaciones) confirma la misma ortogonalidad ($r = `r fmt_es_6(fila_a3_6$mantel_r, 3)`$, $p = `r fmt_es_6(fila_a3_6$mantel_p, 3)`$).
 2. **Contraste decisivo frente al volumen de cobertura per cápita (Especificación F):** cuando agrupamos las 19 localidades por sus tasas de noticias por 100.000 habitantes en las tres modalidades (`r_pers`, `r_resid`, `r_motos`), la geografía mediática **sí coincide significativamente** con los clústeres de hurtos ($\text{ARI} = +`r fmt_es_6(fila_f3_6$ari_vs_hurtos, 3)`$, Fisher $p = `r fmt_es_6(fila_f3_6$fisher_p, 4)`$, Mantel $r = +`r fmt_es_6(fila_f3_6$mantel_r, 3)`$, $p = `r fmt_es_6(fila_f3_6$mantel_p, 4)`$). Esto valida en un espacio multivariado que la convergencia entre prensa y delito opera por **intensidad de cobertura per cápita**, no por **endurecimiento del tono**.
-3. **Lectura territorial de los tres perfiles de tono ($K = 3$):** el grupo *Tono muy adverso (doble léxico)* reúne `3` localidades periféricas (Fontibón, Rafael Uribe Uribe y Tunjuelito; `85,6 %` negativas); *Tono adverso criminológico* agrupa `6` territorios con fuerte carga en `crimen_es` (Engativá, Kennedy, La Candelaria, Teusaquillo, Usaquén y Usme; `79,1 %` negativas); y *Tono moderado (balance operativo)* reúne `10` localidades heterogéneas donde convergen centros comerciales de alto hurto (Chapinero, Los Mártires, Santa Fe, Barrios Unidos) con periferias extensas (Suba, Bosa, Ciudad Bolívar) porque las notas de capturas e intervenciones policiales atenúan el promedio léxico (`70,4 %` negativas).
+3. **Lectura territorial de los tres perfiles de tono ($K = 3$):** el grupo *Tono muy adverso (doble léxico)* reúne `4` localidades (Fontibón, Kennedy, Teusaquillo y Tunjuelito; `88,1 %` negativas); *Tono adverso criminológico* agrupa `6` territorios con fuerte carga en `crimen_es` (Chapinero, Engativá, La Candelaria, Puente Aranda, Usaquén y Usme; `75,4 %` negativas); y *Tono moderado (balance operativo)* reúne `9` localidades heterogéneas donde convergen centros comerciales de alto hurto (Barrios Unidos, Los Mártires, Santa Fe) con sectores residenciales e intermedios (Antonio Nariño, Bosa, Ciudad Bolívar, Rafael Uribe Uribe, San Cristóbal y Suba) porque las notas de capturas e intervenciones policiales atenúan el promedio léxico (`70,6 %` negativas).
 
 ## Integración hacia el tablero R Shiny ("Bogo-Atrack")
 

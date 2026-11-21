@@ -74,12 +74,12 @@ Este documento explica línea por línea cómo operan los cuatro scripts que cie
   filebox/.style={rectangle, rounded corners=2pt, draw=NavyBlue!70, fill=GraySoft, dashed, text width=12.0cm, align=center, inner sep=4pt},
   arrow/.style={-{Stealth[length=2.6mm, width=1.8mm]}, thick, draw=NavyBlue}
 ]
-\node[filebox] (in) {\textbf{Entradas}: \texttt{noticias\_procesadas.parquet} (3.916 recopiladas $\rightarrow$ 993 objetivo) + \texttt{panel\_delitos\_poblacion\_mensual.parquet} (1.083) + \texttt{clusters\_localidades\_kmeans.parquet}};
+\node[filebox] (in) {\textbf{Entradas}: \texttt{noticias\_procesadas.parquet} (3.916 recopiladas $\rightarrow$ 975 objetivo) + \texttt{panel\_delitos\_poblacion\_mensual.parquet} (1.083) + \texttt{clusters\_localidades\_kmeans.parquet}};
 \node[stepbox, below=of in] (s1) {\textbf{1. Pipeline NLP y Elastic Net (\texttt{03\_analisis\_sentometrics.R})}: 6 features sin `\texttt{-}`, léxicos \texttt{nrc\_es}/\texttt{crimen\_es}, 36 series (\texttt{lag = 6}) y \texttt{sento\_model()}};
 \node[filebox, below=of s1] (f1) {\textbf{Artefactos}: \texttt{sentometrics\_pipeline.rds} (bundle S3 único) + \texttt{panel\_consolidado\_localidad\_anual.parquet}};
-\node[stepbox, below=of f1] (s2) {\textbf{2. Descriptivos (\texttt{06\_descriptivos\_corpus.R})}: Figuras 3 a 9 (\texttt{corpus\_summarize}) y tabla anual \texttt{tabla\_descriptivos\_corpus.csv}};
-\node[stepbox, below=of s2] (s3) {\textbf{3. Empaquetado (\texttt{05\_export\_insumos\_shiny.R})}: Une panel, simplifica polígonos WGS84 y serializa \texttt{datos\_consolidados\_shiny.rds}};
-\node[filebox, below=of s3] (out) {\textbf{Orquestación y Tablero}: \texttt{scripts/master.R} ejecuta los 6 pasos en secuencia y habilita \texttt{app/app.R}};
+\node[stepbox, below=of f1] (s2) {\textbf{2. Descriptivos y Contraste (\texttt{06\_descriptivos\_corpus.R}, \texttt{07\_clustering\_sentimiento.R})}: Figuras 3 a 9 y contraste tono vs. hurtos};
+\node[stepbox, below=of s2] (s3) {\textbf{3. Empaquetado (\texttt{05\_export\_insumos\_shiny.R})}: Une panel, clústeres de sentimiento, polígonos WGS84 y serializa \texttt{datos\_consolidados\_shiny.rds}};
+\node[filebox, below=of s3] (out) {\textbf{Orquestación y Tablero}: \texttt{scripts/master.R} ejecuta los 7 pasos en secuencia y habilita \texttt{app/app.R}};
 \draw[arrow] (in) -- (s1);
 \draw[arrow] (s1) -- (f1);
 \draw[arrow] (f1) -- (s2);
@@ -89,7 +89,7 @@ Este documento explica línea por línea cómo operan los cuatro scripts que cie
 \end{center}
 
 - **Regla de nomenclatura sin guiones medios (`-`):** `sentometrics` concatena diccionario, característica y esquema temporal usando doble guion (`--`), por ejemplo `crimen_es--c_centro--exponential0.5`. Si el nombre de una característica tuviera un guion medio, rompería el parseo interno; por ello normalizamos todas las *features* a `snake_case` con guion bajo (`_`).
-- **Corpus objetivo de `993` noticias y `6` covariables:** filtramos el corpus analítico a las tres modalidades comparables con `SIEDCO.csv` (*Hurto a personas*, *Hurto a residencias* y *Hurto de motocicletas*), evitando que notas de otros delitos o de cobertura general introduzcan ruido. Las covariables se reducen a 6 indicadores: 3 clústeres territoriales (`c_centro`, `c_comercial`, `c_residencial`) y 3 modalidades objetivo (`tema_*`).
+- **Corpus objetivo de `975` noticias y `6` covariables:** filtramos el corpus analítico a las tres modalidades comparables con `SIEDCO.csv` (*Hurto a personas*, *Hurto a residencias* y *Hurto de motocicletas*), evitando que notas de otros delitos o de cobertura general introduzcan ruido. Las covariables se reducen a 6 indicadores: 3 clústeres territoriales (`c_centro`, `c_comercial`, `c_residencial`) y 3 modalidades objetivo (`tema_*`).
 - **Léxico dual y modificadores de valencia (`valenceIn`):** combinamos el diccionario general NRC en español (`nrc_es`) con un léxico local de criminalidad bogotana (`crimen_es`, `105` términos: *fleteo, cosquilleo, sicariato, captura, desarticulación*) y una tabla de 30 modificadores contextuales ($t = 1$ negadores, $t = 2$ amplificadores, $t = 3$ atenuadores, $t = 4$ adversativos) para evitar errores como puntuar positivamente *"operativo sin capturas"*.
 - **Agregación parsimoniosa ($L \times F \times T = 36$ series):** dentro de cada noticia normalizamos por palabras polares (`howWithin = "proportionalPol"`), dentro de cada mes ponderamos por extensión del texto (`howDocs = "proportional"`, ignorando ceros puros) y en el tiempo aplicamos 3 curvas representativas sobre 6 meses (`linear`, `exponential0.5`, `beta22`, `lag = 6`): $2 \times 6 \times 3 = 36$ series continuas rellenadas con `measures_fill(..., fill = "zero")`.
 - **Modelo Elastic Net y atribuciones (`sento_model` + `attributions`):** con el diseño parsimonioso de $M = 36$ series menor que los $N = 51$ meses efectivos ($h = 1$), ajustamos la tasa mensual observada de `SIEDCO.csv` mediante Elastic Net (BIC sobre $\alpha \in \{0{,}2; 0{,}5; 0{,}8\}$) y descomponemos aditivamente el aporte de cada diccionario, característica o memoria temporal.
@@ -153,7 +153,7 @@ stopifnot(file.exists(archivo_delitos))
 :::
 ::::
 
-## Fase 1: corpus objetivo (`993` noticias) y `6` *features* binarias (`T-05` a `T-07`)
+## Fase 1: corpus objetivo (`975` noticias) y `6` *features* binarias (`T-05` a `T-07`)
 
 :::: {layout="[54, -3, 43]" layout-valign="top"}
 ::: {}
@@ -190,7 +190,7 @@ df_noticias_modelo <- df_noticias |>
 ::: {}
 
 - **L49–64**: Lee las `3.916` noticias recopiladas y el panel mensual `SIEDCO.csv`, anualizándolo en paralelo en `panel_delitos` para el tablero anual.
-- **L67–73**: Filtra estrictamente las **`993` noticias objetivo** cuya etiqueta `delito_sdscj` coincide exactamente con las tres modalidades de hurto medidas por SIEDCO. *Evitamos que artículos de homicidio, extorsión o política de seguridad contaminen la señal.*
+- **L67–73**: Filtra estrictamente las **`975` noticias objetivo** cuya etiqueta `delito_sdscj` coincide exactamente con las tres modalidades de hurto medidas por SIEDCO. *Evitamos que artículos de homicidio, extorsión o política de seguridad contaminen la señal.*
 
 :::
 ::::
@@ -211,8 +211,20 @@ df_base_corpus <- df_noticias_modelo |>
     date  = as.Date(fecha),
     texts = str_squish(paste(
       coalesce(titulo, ""),
-      coalesce(resumen, ""),
-      str_sub(coalesce(cuerpo, ""), 1, 800),
+      if_else(
+        coalesce(resumen, "") == "" |
+          str_starts(
+            str_to_lower(str_squish(coalesce(resumen, ""))),
+            stringr::fixed(str_to_lower(str_sub(str_squish(coalesce(titulo, "")), 1, 35)))
+          ),
+        "",
+        coalesce(resumen, "")
+      ),
+      if_else(
+        coalesce(cuerpo, "") == coalesce(resumen, ""),
+        "",
+        str_sub(coalesce(cuerpo, ""), 1, 800)
+      ),
       sep = ". "
     )),
     # 3 features de clústeres K-Means (partición exhaustiva y excluyente)
@@ -231,7 +243,7 @@ df_base_corpus <- df_noticias_modelo |>
 ::: {}
 
 - **L87–92**: Remueve etiquetas previas de clúster y cruza cada noticia objetivo con su asignación vigente (`13 / 5 / 1`) en `df_clusters`.
-- **L93–101**: Construye el `id` único (`doc_1`...), convierte `fecha` a `Date` y concatena titular + resumen + primeros 800 caracteres del cuerpo en `texts`.
+- **L93–113**: Construye el `id` único (`doc_1`...), convierte `fecha` a `Date` y concatena titular + resumen + primeros 800 caracteres del cuerpo evitando duplicar resumen o cuerpo redundantes.
 - **L103–109**: Crea exactamente **`6` indicadores binarios `{0, 1}`**: `3` clústeres (`c_centro`, `c_comercial`, `c_residencial`) y `3` modalidades de hurto (`tema_hurto_personas`, `tema_hurto_residencias`, `tema_hurto_motos`). *Preparamos las dos dimensiones parsimoniosas que alimentan `sentometrics`.*
 
 :::
@@ -269,7 +281,7 @@ corpus_sento <- sentometrics::sento_corpus(
 ::: {}
 
 - **L112–122**: Audita el contrato de entrada exigido por `sentometrics`: cero guiones medios (`-`), cero `NA` y verificación de que todo artículo pertenezca exactamente a `1` clúster territorial y `1` modalidad objetivo (`rowSums == 1`).
-- **L125–132**: Construye el objeto S3 `corpus_sento` desactivando la limpieza interna (`do.clean = FALSE`) para preservar la depuración previa en español. *Dejamos listo en memoria el corpus limpio de 993 documentos y 6 covariables.*
+- **L125–132**: Construye el objeto S3 `corpus_sento` desactivando la limpieza interna (`do.clean = FALSE`) para preservar la depuración previa en español. *Dejamos listo en memoria el corpus limpio de 975 documentos y 6 covariables.*
 
 :::
 ::::
@@ -402,7 +414,7 @@ sentiment_tfidf <- sentometrics::compute_sentiment(
 
 ::: {}
 
-- **L252–264**: Puntúa las `993` noticias objetivo con `how = "proportionalPol"` (divide la suma polar solo entre palabras del diccionario encontradas) y calcula en paralelo `how = "TFIDF"` como control de robustez ($r = 0{,}7233$). *Evitamos que un artículo largo diluya la intensidad de su tono.*
+- **L252–264**: Puntúa las `975` noticias objetivo con `how = "proportionalPol"` (divide la suma polar solo entre palabras del diccionario encontradas) y calcula en paralelo `how = "TFIDF"` como control de robustez ($r = 0{,}6601$). *Evitamos que un artículo largo diluya la intensidad de su tono.*
 
 :::
 ::::
@@ -442,9 +454,9 @@ df_sent_doc <- as_tibble(sentiment_scores) |>
 ::: {}
 
 ```{.r .numberLines startFrom="307"}
-## 3.4 Enriquecimiento del dataset objetivo (993 docs) y actualización de noticias_procesadas.parquet ----
+## 3.4 Enriquecimiento del dataset objetivo (975 docs) y actualización de noticias_procesadas.parquet ----
 # Se marca es_objetivo_3mod sobre las 3.916 notas recopiladas y se conserva su score de referencia;
-# sobre el subconjunto de 993 notas objetivo se extraen los picos extremos peakdocs().
+# sobre el subconjunto de 975 notas objetivo se extraen los picos extremos peakdocs().
 df_noticias_enriquecida <- df_noticias_modelo |>
   select(-any_of(c(
     "id", "word_count", "score_nrc_es", "score_crimen_es",
@@ -458,7 +470,7 @@ df_noticias_enriquecida <- df_noticias_modelo |>
 # L331–384 evalúan score auxiliar en las 3.916 notas y actualizan noticias_procesadas.parquet
 arrow::write_parquet(df_noticias_completo, archivo_noticias)
 
-# Extracción oficial con peakdocs() sobre las 993 noticias objetivo (T-11)
+# Extracción oficial con peakdocs() sobre las 975 noticias objetivo (T-11)
 ids_peak_both <- sentometrics::peakdocs(sentiment_scores, n = 25, type = "both")
 ids_peak_neg  <- sentometrics::peakdocs(sentiment_scores, n = 25, type = "neg")
 ids_peak_pos  <- sentometrics::peakdocs(sentiment_scores, n = 25, type = "pos")
@@ -468,8 +480,8 @@ ids_peak_pos  <- sentometrics::peakdocs(sentiment_scores, n = 25, type = "pos")
 
 ::: {}
 
-- **L308–384**: Enriquece las `993` noticias objetivo en memoria (`df_noticias_enriquecida`) y marca `es_objetivo_3mod` en el archivo completo (`noticias_procesadas.parquet`, `3.916` filas) manteniendo un puntaje auxiliar para la referencia distrital.
-- **L387–424**: Aplica `peakdocs()` sobre `sentiment_scores` (`993` docs) e identifica `208` noticias críticas (`25` picos positivos/negativos globales + extremos locales P5/P95 por localidad) en `objeto_04_peak_docs`. *Enriquecemos la tabla maestra y aislamos los titulares más extremos del corpus objetivo.*
+- **L308–384**: Enriquece las `975` noticias objetivo en memoria (`df_noticias_enriquecida`) y marca `es_objetivo_3mod` en el archivo completo (`noticias_procesadas.parquet`, `3.916` filas) manteniendo un puntaje auxiliar para la referencia distrital.
+- **L387–424**: Aplica `peakdocs()` sobre `sentiment_scores` (`975` docs) e identifica `200` noticias críticas (`25` picos positivos/negativos globales + extremos locales P5/P95 por localidad) en `objeto_04_peak_docs`. *Enriquecemos la tabla maestra y aislamos los titulares más extremos del corpus objetivo.*
 
 :::
 ::::
@@ -728,8 +740,8 @@ arrow::write_parquet(panel_consolidado, file.path(ruta_proc, "panel_consolidado_
 
 ::: {}
 
-- **L672–697**: Empaqueta los 8 bloques analíticos de `sentometrics` más `meta` en un único archivo consolidado `data/processed/sentometrics_pipeline.rds` ($\alpha^* = 0{,}8$, $R^2_{\text{in-sample}} = 0{,}8455$, `21/36` activas; $\text{RMSE}_{\text{OOS}} = 24{,}35$ vs. $34{,}71$ en AR(1)).
-- **L702–737**: Agrega sobre las `993` noticias objetivo las métricas anuales de sentimiento y conteo, las cruza con el panel demográfico y delictivo oficial (`panel_delitos`), verifica `95` filas ($19 \times 5$) y guarda `panel_consolidado_localidad_anual.parquet`. *Evitamos dispersar múltiples `.rds` y cerramos el panel anual unificado.*
+- **L672–697**: Empaqueta los 8 bloques analíticos de `sentometrics` más `meta` en un único archivo consolidado `data/processed/sentometrics_pipeline.rds` ($\alpha^* = 0{,}2$, $R^2_{\text{in-sample}} = 0{,}8975$, `32/36` activas; $\text{RMSE}_{\text{OOS}} = 29{,}56$ vs. $34{,}71$ en AR(1)).
+- **L702–737**: Agrega sobre las `975` noticias objetivo las métricas anuales de sentimiento y conteo, las cruza con el panel demográfico y delictivo oficial (`panel_delitos`), verifica `95` filas ($19 \times 5$) y guarda `panel_consolidado_localidad_anual.parquet`. *Evitamos dispersar múltiples `.rds` y cerramos el panel anual unificado.*
 
 :::
 ::::
@@ -738,7 +750,7 @@ arrow::write_parquet(panel_consolidado, file.path(ruta_proc, "panel_consolidado_
 
 # Descriptivos del corpus y gráficos S3: `06_descriptivos_corpus.R`
 
-Su ruta es `scripts/06_descriptivos_corpus.R`. Lee `noticias_procesadas.parquet` y `sentometrics_pipeline.rds`, produce las Figuras `3` a `9` en `output/figures/` (distinguiendo entre `3.916` notas recopiladas y `993` objetivo) y exporta `output/tables/tabla_descriptivos_corpus.csv`.
+Su ruta es `scripts/06_descriptivos_corpus.R`. Lee `noticias_procesadas.parquet` y `sentometrics_pipeline.rds`, produce las Figuras `3` a `9` en `output/figures/` (distinguiendo entre `3.916` notas recopiladas y `975` objetivo) y exporta `output/tables/tabla_descriptivos_corpus.csv`.
 
 ## Corte a septiembre de 2026, gráficos exploratorios y tabla resumen
 
@@ -780,8 +792,8 @@ write_csv(tabla_resumen, file.path(ruta_tab, "tabla_descriptivos_corpus.csv"))
 
 ::: {}
 
-- **L50–76**: Define `tema_limpio`, lee `noticias_procesadas.parquet` y extrae `corpus_sento` (`993` noticias objetivo) desde `sentometrics_pipeline.rds`.
-- **L81–256**: Genera con corte a septiembre 2026 las figuras `figura3` a `figura6` sobre las noticias recopiladas y `figura7` (proporción anual de tono) específicamente sobre el corpus objetivo de `993` noticias.
+- **L50–76**: Define `tema_limpio`, lee `noticias_procesadas.parquet` y extrae `corpus_sento` (`975` noticias objetivo) desde `sentometrics_pipeline.rds`.
+- **L81–256**: Genera con corte a septiembre 2026 las figuras `figura3` a `figura6` sobre las noticias recopiladas y `figura7` (proporción anual de tono) específicamente sobre el corpus objetivo de `975` noticias.
 - **L261–281**: Resume año por año `noticias` totales, `noticias_3mod` objetivo, localidades, longitud y sentimiento medio, exportando `tabla_descriptivos_corpus.csv`.
 
 :::
@@ -829,7 +841,7 @@ if (!is.null(summary_mes$plots$doc_plot)) {
 
 ::: {}
 
-- **L286–287**: Ejecuta `corpus_summarize()` en frecuencia mensual y anual sobre el objeto `sento_corpus` (`993` docs $\times$ `6` *features*).
+- **L286–287**: Ejecuta `corpus_summarize()` en frecuencia mensual y anual sobre el objeto `sento_corpus` (`975` docs $\times$ `6` *features*).
 - **L289–313**: Traduce títulos y ejes de `doc_plot` sobrescribiendo las escalas existentes y exporta `figura8_corpus_summarize_documentos.png`.
 - **L315–345**: Personaliza `feature_plot` con facetas independientes para las `6` covariables (`ncol = 3`) generando `figura9_corpus_summarize_features.png`.
 
@@ -884,7 +896,7 @@ if (file.exists(archivo_geo)) {
 
 ::: {}
 
-- **L37–50**: Lee `panel_consolidado_localidad_anual.parquet` (`95` filas con métricas de las `993` noticias objetivo) y le une el clúster territorial y la silueta de cada localidad.
+- **L37–50**: Lee `panel_consolidado_localidad_anual.parquet` (`95` filas con métricas de las `975` noticias objetivo) y le une el clúster territorial y la silueta de cada localidad.
 - **L55–72**: Carga el GeoJSON oficial, excluye Sumapaz (`"20"`) y sin localidad (`"99"`), reproyecta a WGS84 (`EPSG:4326`) y simplifica vértices preservando topología para Leaflet. *Preparamos las tablas y polígonos ligeros para el mapa interactivo.*
 
 :::
@@ -917,7 +929,7 @@ resumen_corpus_anio <- suppressWarnings(sentometrics::corpus_summarize(corpus_se
 
 ::: {}
 
-- **L77–92**: Carga el único artefacto maestro `sentometrics_pipeline.rds` y pre-calcula las tablas resumen mensuales y anuales mediante `corpus_summarize()` sobre las `993` noticias objetivo. *Evitamos lecturas dispersas y preparamos los insumos del tablero.*
+- **L77–92**: Carga el único artefacto maestro `sentometrics_pipeline.rds` y pre-calcula las tablas resumen mensuales y anuales mediante `corpus_summarize()` sobre las `975` noticias objetivo. *Evitamos lecturas dispersas y preparamos los insumos del tablero.*
 
 :::
 ::::

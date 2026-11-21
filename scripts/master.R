@@ -52,7 +52,7 @@ source(
   local = new.env()
 )
 
-## 3.2 Pipeline cuantitativo de Sentometrics (993 docs x 36 series) y Elastic Net ----
+## 3.2 Pipeline cuantitativo de Sentometrics (975 docs x 36 series) y Elastic Net ----
 cat("[5/7] Ejecutando pipeline de Sentometrics (sentometrics_pipeline.rds)...\n")
 source(
   here::here("scripts", "03_analisis_sentometrics.R"),
