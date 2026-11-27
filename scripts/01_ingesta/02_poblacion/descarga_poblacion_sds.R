@@ -25,7 +25,7 @@ conflict_prefer("lag",    "dplyr", quiet = TRUE)
 conflict_prefer("select", "dplyr", quiet = TRUE)
 
 ## 1.3 Rutas relativas de almacenamiento ----
-ruta_raw_poblacion <- here::here("data", "raw", "poblacion")
+ruta_raw_poblacion <- here("data", "raw", "poblacion")
 ruta_salida        <- file.path(ruta_raw_poblacion, "poblacion_localidades_raw.parquet")
 
 if (!dir.exists(ruta_raw_poblacion)) {
@@ -43,15 +43,15 @@ if (!file.exists(ruta_salida)) {
   limite_pagina <- 30000
   
   poblacion_01_raw <- tryCatch({
-    resp_ficha <- httr::GET(
+    resp_ficha <- GET(
       paste0(url_api, "/package_show"),
       query = list(id = slug_dataset),
-      httr::timeout(60)
+      timeout(60)
     )
-    stopifnot(httr::status_code(resp_ficha) == 200)
+    stopifnot(status_code(resp_ficha) == 200)
     
-    ficha <- jsonlite::fromJSON(
-      httr::content(resp_ficha, as = "text", encoding = "UTF-8"),
+    ficha <- fromJSON(
+      content(resp_ficha, as = "text", encoding = "UTF-8"),
       simplifyVector = FALSE
     )
     stopifnot(isTRUE(ficha$success))
@@ -80,13 +80,13 @@ if (!file.exists(ruta_salida)) {
       pull(id)
     
     pedir_pagina <- function(offset) {
-      r <- httr::GET(
+      r <- GET(
         paste0(url_api, "/datastore_search"),
         query = list(resource_id = recurso_id, limit = limite_pagina, offset = offset),
-        httr::timeout(120)
+        timeout(120)
       )
-      stopifnot(httr::status_code(r) == 200)
-      jsonlite::fromJSON(httr::content(r, as = "text", encoding = "UTF-8"))
+      stopifnot(status_code(r) == 200)
+      fromJSON(content(r, as = "text", encoding = "UTF-8"))
     }
     
     primera <- pedir_pagina(0)
@@ -102,15 +102,15 @@ if (!file.exists(ruta_salida)) {
     ## 2.2 Mecanismo de respaldo directo en CSV ----
     message("Aviso CKAN API: Descarga paginada falló. Usando recurso directo CSV de respaldo...")
     url_csv_respaldo <- "https://datosabiertos.bogota.gov.co/dataset/85bf790d-84d1-4eda-bd6f-40af62e71d95/resource/37e58cb3-c870-4608-8c37-ce45db0eb7c1/download/osb_demografia-poblacion-localidad.csv"
-    readr::read_delim(url_csv_respaldo, delim = ";", show_col_types = FALSE)
+    read_delim(url_csv_respaldo, delim = ";", show_col_types = FALSE)
   })
   
   ## 2.3 Materialización en Apache Parquet ----
-  arrow::write_parquet(as.data.frame(poblacion_01_raw), ruta_salida)
+  write_parquet(as.data.frame(poblacion_01_raw), ruta_salida)
   message("✔ Archivo de población guardado en: ", ruta_salida)
 } else {
   message("ℹ Archivo de población ya existe en: ", ruta_salida, ". Omitiendo descarga remota.")
-  poblacion_01_raw <- arrow::read_parquet(ruta_salida)
+  poblacion_01_raw <- read_parquet(ruta_salida)
 }
 
 # 3. Verificación de Integridad y Diagnóstico ----

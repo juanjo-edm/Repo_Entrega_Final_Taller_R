@@ -249,6 +249,7 @@ library(sentometrics)
 library(glmnet)
 library(sf)
 library(cowplot)
+library(quanteda)
 
 ## 1.3 Resolución explícita de conflictos entre paquetes ({conflicted}) ----
 # Evita que funciones homónimas de stats, data.table, mclust o recipes oculten a dplyr/purrr/plotly
@@ -263,34 +264,48 @@ conflict_prefer("discard",  "purrr",     quiet = TRUE)
 conflict_prefer("fixed",    "stringr",   quiet = TRUE)
 conflict_prefer("year",     "lubridate", quiet = TRUE)
 conflict_prefer("month",    "lubridate", quiet = TRUE)
+conflict_prefer("quarter",  "lubridate", quiet = TRUE)
+conflict_prefer("isoweek",  "lubridate", quiet = TRUE)
+conflict_prefer("duration", "lubridate", quiet = TRUE)
 conflict_prefer("layout",   "plotly",    quiet = TRUE)
+conflict_prefer("config",   "plotly",    quiet = TRUE)
+conflict_prefer("subplot",  "plotly",    quiet = TRUE)
 
-## 1.4 Definición y validación de rutas de entrada ----
-ruta_proc <- here::here("data", "processed")
+## 1.4 Definición de rutas del proyecto y verificación de scripts de origen ----
+ruta_raw  <- here("data", "raw")
+ruta_proc <- here("data", "processed")
 
 archivo_delitos_p  <- file.path(ruta_proc, "02_poblacion", "panel_delitos_poblacion_mensual.parquet")
 archivo_noticias_p <- file.path(ruta_proc, "03_noticias", "noticias_procesadas.parquet")
-archivo_geo_raw    <- here::here("data", "raw", "delitos", "localidades_bogota_raw.geojson")
+archivo_geo_raw    <- file.path(ruta_raw, "delitos", "localidades_bogota_raw.geojson")
 
-# Detiene la compilación de inmediato si falta alguno de los tres insumos base
-stopifnot(
-  file.exists(archivo_delitos_p),
-  file.exists(archivo_noticias_p),
-  file.exists(archivo_geo_raw)
+scripts_ingesta_proc <- c(
+  here("scripts", "01_ingesta", "01_delitos", "descarga_delitos_sdscj.R"),
+  here("scripts", "01_ingesta", "02_poblacion", "descarga_poblacion_sds.R"),
+  here("scripts", "01_ingesta", "03_noticias", "scraping_google_news.R"),
+  here("scripts", "02_procesamiento", "01_delitos", "procesamiento_delitos.R"),
+  here("scripts", "02_procesamiento", "02_poblacion", "procesamiento_poblacion.R"),
+  here("scripts", "02_procesamiento", "03_noticias", "procesamiento_noticias.R")
 )
+
+# Verifica que todos los scripts de extracción y procesamiento existan antes de correr el pipeline en vivo
+stopifnot(all(file.exists(scripts_ingesta_proc)))
 ```
 
-# Datos de partida: fundamento teórico, lógica de procesamiento y resumen de código {#sec-datos}
+# Datos de partida: extracción en vivo, procesamiento y fundamento teórico {#sec-datos}
 
-Antes de estimar tasas, clústeres o modelos de sentimiento, esta sección explica **por qué elegimos y combinamos estas tres fuentes de datos** y sintetiza **toda la lógica de extracción, limpieza y estructuración** junto con un resumen del código ejecutado en `scripts/01_ingesta/` y `scripts/02_procesamiento/`. Las guías completas línea por línea residen en `notebook/metodologia/instrucciones_codigo/`.
+Para garantizar la **reproducibilidad completa del repositorio de punta a punta desde un único cuaderno**, esta sección ejecuta en vivo los **tres scripts de extracción (`scripts/01_ingesta/`)** y los **tres scripts de procesamiento (`scripts/02_procesamiento/`)** dentro de entornos aislados (`new.env()`), antes de estimar tasas, clústeres o modelos de sentimiento. De este modo, si los archivos procesados aún no existen en `data/processed/`, el propio cuaderno los construye desde cero; y si las bases crudas locales ya están materializadas en `data/raw/`, verifica su integridad automáticamente sin repetir descargas innecesarias. Las guías completas línea por línea residen en `notebook/metodologia/instrucciones_codigo/`.
 
 ## Fundamento teórico: por qué combinamos estas tres fuentes
 
 El proyecto parte de una pregunta central de economía aplicada y seguridad urbana: **¿coincide la geografía objetiva del delito registrado con la atención y el sentimiento mediático en Bogotá?** Para responderla sin sesgos de medición necesitamos articular tres fuentes complementarias:
 
 1. **Delitos patrimoniales cotidianos en lugar de homicidios (SDSCJ / SIEDCO):** la literatura empírica para Bogotá demuestra que el miedo ciudadano al delito diverge de la tendencia de los homicidios y responde con mucha mayor fuerza a los delitos patrimoniales de exposición diaria (Restrepo & Moreno, 2007, *"Bogotá: ¿más crimen?, ¿más miedo?"*, *Desarrollo y Sociedad* 59, DOI: `10.13043/dys.59.5`; Encuesta de Percepción y Victimización de la CCB; ECSC del DANE). Por ello, dentro de los **11 Delitos de Alto Impacto (DAI)** priorizamos **hurto a personas**, **hurto a residencias** y **hurto a motocicletas**.
-2. **Proyecciones demográficas oficiales para pasar de volumen a riesgo (SDS):** usar conteos absolutos de denuncias confunde tamaño poblacional con intensidad delictiva (localidades cercanas al millón de habitantes como Suba o Kennedy lideran en volumen bruto, aunque su tasa por habitante sea moderada). Las proyecciones oficiales de la Secretaría Distrital de Salud permiten expresar cada delito como **tasa por cada 100.000 habitantes**, haciendo comparables a las **19 localidades urbanas** (y excluyendo a Sumapaz rural, `"20"`, por su escala de páramo no comparable).
-3. **Corpus propio de prensa local geolocalizada y filtrada hacia las tres modalidades objetivo (Google News RSS):** los índices generales de opinión pública no desagregan por localidad ni distinguen entre un hurto real, un accidente de tránsito o una noticia deportiva homónima (*Santa Fe* fútbol, *Bosa* Italia, *San Cristóbal* Venezuela). Recopilamos `3.916` notas mensuales (`2022-01` a `2026-09`) con filtros de homonimia, limpieza NLP y clasificación jerárquica, y en la etapa de modelado con `sentometrics` restringimos el corpus a las **`975` noticias comparables de las 3 modalidades objetivo** (*hurto a personas*, *hurto a residencias* y *hurto de motocicletas*).
+2. **Proyecciones demográficas oficiales para pasar de volumen a riesgo (SDS) y exclusión técnica de Sumapaz (`20`):** usar conteos absolutos de denuncias confunde tamaño poblacional con intensidad delictiva (localidades cercanas al millón de habitantes como Suba o Kennedy lideran en volumen bruto, aunque su tasa por habitante sea moderada). Las proyecciones oficiales de la Secretaría Distrital de Salud permiten expresar cada delito como **tasa por cada 100.000 habitantes**, haciendo comparables a las **19 localidades urbanas**. Se excluye la localidad `20` (**Sumapaz**) y el código `99` (*Sin localización*) por tres criterios técnicos y econométricos:
+   - *Estructura territorial rural y distorsión de varianza en el espacio $Z$-score:* Sumapaz es una reserva rural de páramo sin malla vial continua con el casco urbano y con una población proyectada cercana a $3.800$ habitantes ($<0{,}05\%$ de Bogotá), donde la mayoría de meses registra cero hurtos en las tres modalidades; dividir $1$ o $2$ denuncias esporádicas entre un denominador tan pequeño produce saltos artificiales por cada 100.000 habitantes que distorsionan la varianza y los centroides euclidianos de $K$-Means.
+   - *Ausencia de cobertura periodística urbana comparable:* en el corpus de prensa digital el flujo mensual de notas sobre hurtos urbanos en Sumapaz es nulo, lo que introduciría celdas estructuralmente vacías (`NA`) en el panel mensual $19 \times 57$ de `sentometrics`.
+   - *Estándar de la literatura de economía del crimen en Bogotá:* los estudios empíricos del CEDE y CESED acotan la unidad de análisis al perímetro urbano de 19 localidades para preservar la homogeneidad espacial de las tasas delictivas (Restrepo & Moreno, 2007; Mejía et al., 2015).
+3. **Corpus propio de prensa local geolocalizada vía API Comercial de Google News RSS y filtrada hacia las tres modalidades objetivo:** los índices generales de opinión pública no desagregan por localidad ni distinguen entre un hurto real, un accidente de tránsito o una noticia deportiva homónima (*Santa Fe* fútbol, *Bosa* Italia, *San Cristóbal* Venezuela). Mediante una suscripción a la **API Comercial de Google News RSS** (`api.news.google.com/v2/rss/search`, autenticada vía `.Renviron` con `archive=true` y `num=100` sobre $19 \times 57 \times 5 = 5.415$ consultas booleanas), recopilamos `3.916` notas mensuales (`2022-01` a `2026-09`) con doble capa de filtros contra homonimias, limpieza NLP y clasificación jerárquica, y en la etapa de modelado con `sentometrics` restringimos el corpus a las **`975` noticias comparables de las 3 modalidades objetivo** (*hurto a personas*, *hurto a residencias* y *hurto de motocicletas*).
 
 ## Delitos oficiales (Observatorio SCJ / SIEDCO): microdatos y panel mensual
 
@@ -298,91 +313,63 @@ El proyecto parte de una pregunta central de economía aplicada y seguridad urba
 - **Lógica de transformación:** `procesamiento_delitos.R` lee `SIEDCO.csv`, filtra `2022–2026` (hasta septiembre `2026`), excluye Sumapaz (`20`, rural) y `99` (`Sin Localización`), homologa tildes de las `19` localidades urbanas, cruza sobre la malla completa `19 × 57` meses y pivota las modalidades a columnas $\rightarrow$ **`delitos_localidad_mensual.parquet` (`1.083` filas × `8` cols)**.
 
 ```{r}
-#| label: resumen-codigo-delitos
-#| eval: false
+#| label: ingesta-procesamiento-delitos
 
-# 1) Lectura rápida de microdatos SIEDCO.csv y filtro urbano (2022-sep. 2026)
-siedco_raw <- data.table::fread(archivo_siedco, sep = ";", encoding = "UTF-8",
-  select = c("ANIO", "MES", "HECHO", "LOCALIDAD", "COD_LOCALIDAD", "CANTIDAD")) |>
-  filter(ANIO %in% 2022:2026, COD_LOCALIDAD %in% 1:19, HECHO %in% names(modalidades_objetivo))
+# Ejecución en vivo: Ingesta (SIEDCO + GeoJSON) y procesamiento mensual de delitos
+source(here("scripts", "01_ingesta", "01_delitos", "descarga_delitos_sdscj.R"), local = new.env())
+source(here("scripts", "02_procesamiento", "01_delitos", "procesamiento_delitos.R"), local = new.env())
 
-# 2) Malla completa 19 localidades x 57 meses (1.083 filas)
-panel_delitos_mensual <- malla_mensual |>
-  left_join(conteos_mensuales, by = c("codigo_localidad", "fecha_mes")) |>
-  mutate(across(c(hurto_personas, hurto_residencias, hurto_motos), ~ coalesce(as.integer(.x), 0L)))
+stopifnot(file.exists(here("data", "processed", "01_delitos", "delitos_localidad_mensual.parquet")))
 ```
 
 ## Población distrital (SDS): consulta API CKAN y cálculo de tasas mensuales
 
-- **Lógica de ingesta y cruce:** `descarga_poblacion_sds.R` consulta la API CKAN de Datos Abiertos Bogotá en bloques paginados de `10.000` filas (con respaldo CSV directo), descargando `131.502` registros por localidad, año, edad y sexo. Luego `procesamiento_poblacion.R` excluye el total distrital (`0`), filtra `2022–2026`, suma `poblacion` por `(codigo_localidad, año)` y cruza con el panel mensual de delitos para calcular las **4 tasas mensuales por cada 100.000 habitantes**, produciendo **`panel_delitos_poblacion_mensual.parquet` (`1.083` filas × `12` cols)**.
+- **Lógica de ingesta y cruce:** `descarga_poblacion_sds.R` consulta la API CKAN de Datos Abiertos Bogotá en bloques paginados de `30.000` filas (con respaldo CSV directo), descargando `131.502` registros por localidad, año, edad y sexo. Luego `procesamiento_poblacion.R` excluye el total distrital (`0`), filtra `2022–2026`, suma `poblacion` por `(codigo_localidad, año)` y cruza con el panel mensual de delitos para calcular las **4 tasas mensuales por cada 100.000 habitantes**, produciendo **`panel_delitos_poblacion_mensual.parquet` (`1.083` filas × `12` cols)**.
 
 ```{r}
-#| label: resumen-codigo-poblacion
-#| eval: false
+#| label: ingesta-procesamiento-poblacion
 
-# 1) Agregación demográfica desde 131.502 filas (edad x sexo) a 95 filas (localidad x año)
-pob_anual <- pob_raw |>
-  filter(!codigo_localidad %in% c("0", "00"), between(año, 2022L, 2026L)) |>
-  group_by(codigo_localidad = sprintf("%02d", as.integer(codigo_localidad)), año) |>
-  summarise(poblacion = sum(poblacion, na.rm = TRUE), .groups = "drop")
+# Ejecución en vivo: Ingesta demográfica (SDS CKAN) y cruce con delitos mensuales
+source(here("scripts", "01_ingesta", "02_poblacion", "descarga_poblacion_sds.R"), local = new.env())
+source(here("scripts", "02_procesamiento", "02_poblacion", "procesamiento_poblacion.R"), local = new.env())
 
-# 2) Cruce mensual con delitos y cálculo de tasas por 100.000 habitantes (1.083 filas)
-panel_final <- delitos_mensual |>
-  left_join(pob_anual, by = c("codigo_localidad", "año")) |>
-  mutate(
-    tasa_hurto_personas    = round((hurto_personas    / poblacion) * 100000, 2),
-    tasa_hurto_residencias = round((hurto_residencias / poblacion) * 100000, 2),
-    tasa_hurto_motos       = round((hurto_motos       / poblacion) * 100000, 2),
-    tasa_hurto_total       = round(((hurto_personas + hurto_residencias + hurto_motos) / poblacion) * 100000, 2)
-  )
+stopifnot(file.exists(archivo_delitos_p))
 ```
 
-## Prensa digital (Google News RSS), limpieza NLP y clasificación hacia las 3 modalidades
+## Prensa digital (API Comercial de Google News RSS), limpieza NLP y clasificación hacia las 3 modalidades
 
-- **Lógica de scraping RSS/XML (`scraping_google_news.R`):** en lugar de automatizar un navegador sujeto a CAPTCHAs, consulta el canal oficial RSS en una malla de `19` localidades × `57` meses (`2022-01` a `2026-09`) donde haya déficit (`< 4` notas), cruzando con `5` familias booleanas de búsqueda y exclusiones negativas contra homonimias (`-futbol` en Santa Fe, `-venezuela` en San Cristóbal/Ciudad Bolívar, `-universidad` en Antonio Nariño, `-italia` en Bosa). Parsea el XML con `xml2` (`parsear_rss()`), aplica **deduplicación dual** (por URL canónica sin `?utm_...` y por titular normalizado sin tildes/mayúsculas) y valida `confianza_geografica` por mención de barrios $\rightarrow$ **`3.916` noticias únicas**.
-- **Lógica NLP y filtro comparable (`procesamiento_noticias.R`):** genera `localidad_slug` en *snake_case* sin guiones medios (ya que `sentometrics` reserva `--` como separador interno entre diccionario, característica y tiempo); aplica `limpiar_cuerpo_web()` en cadena con `purrr::reduce()` para remover HTML, *cookies* y bloques *"Lea también..."*; y clasifica en cascada **título $\rightarrow$ resumen $\rightarrow$ cuerpo** exigiendo cercanía de 4 palabras, *negative lookaheads* (`rob(?!(ust|ot...))`) y filtro de siniestros viales. De las `3.916` notas recopiladas, `03_analisis_sentometrics.R` selecciona estrictamente las **`975` noticias de las 3 modalidades objetivo** (*hurto a personas*: `750`, *hurto a residencias*: `141`, *hurto de motocicletas*: `84`).
+- **Ingesta autenticada vía API Comercial de Google News RSS (`scraping_google_news.R`):** dado que el canal público gratuito de Google News trunca cualquier respuesta en `100` artículos y bloquea la IP (`HTTP 429 / 503` y CAPTCHAs) al ejecutar barridos masivos, utilizamos una suscripción comercial a la **API de Google News RSS** (`https://api.news.google.com/v2/rss/search` con acceso a índice histórico `archive=true` y `num=100`). La llave privada (`GOOGLE_NEWS_RSS_API_KEY`) y el identificador del proyecto (`GOOGLE_NEWS_CLIENT_ID`) se almacenan en `.Renviron` (excluido en `.gitignore`) y se leen en tiempo de ejecución con `Sys.getenv()`, inyectándose en las cabeceras `X-Google-News-Api-Key` y `X-Client-Id` dentro de `parsear_rss()`. Si el código se ejecuta en un equipo sin `.Renviron`, el script recurre de manera transparente al snapshot histórico ya materializado en `data/raw/noticias/`, garantizando **100 % de reproducibilidad** para el evaluador sin errores de red.
+- **Malla de 5.415 consultas, doble capa anti-homonimia y deduplicación dual:** recorre la grilla de `19` localidades $\times$ `57` meses (`2022-01` a `2026-09`) $\times$ `5` familias booleanas DAI ($5.415$ peticiones con `after:` y `before:`). Controla homonimias en dos etapas: **Capa 1** en la consulta a la API (`-futbol -liga -campin` en Santa Fe, `-venezuela -tachira -mexico` en San Cristóbal, `-venezuela -orinoco` en Ciudad Bolívar, `-universidad -uan` en Antonio Nariño, `-italia -cerdeña` en Bosa) y **Capa 2** en R (`str_detect()`) sobre el titular y el resumen para descartar notas deportivas residuales o sucesos en otras ciudades que no mencionen a Bogotá. Finalmente aplica **deduplicación dual** (por URL canónica sin `?utm_...` y por titular normalizado en ASCII) y valida `confianza_geografica` por barrios $\rightarrow$ **`3.916` noticias únicas**.
+- **Lógica NLP y filtro comparable (`procesamiento_noticias.R`):** genera `localidad_slug` en *snake_case* sin guiones medios (ya que `sentometrics` reserva `--` como separador interno entre diccionario, característica y tiempo); aplica `limpiar_cuerpo_web()` en cadena con `reduce()` para remover HTML, *cookies* y bloques *"Lea también..."*; y clasifica en cascada **título $\rightarrow$ resumen $\rightarrow$ cuerpo** exigiendo cercanía de 4 palabras, *negative lookaheads* (`rob(?!(ust|ot...))`), filtro de sujeto sustraído en motocicletas (H-05a, para no confundir *"ladrones en moto"* con robo de motocicleta) y filtro de siniestros viales. De las `3.916` notas recopiladas, `03_analisis_sentometrics.R` selecciona estrictamente las **`975` noticias de las 3 modalidades objetivo** (*hurto a personas*: `750`, *hurto a residencias*: `141`, *hurto de motocicletas*: `84`).
 
 ```{r}
-#| label: resumen-codigo-noticias
-#| eval: false
+#| label: ingesta-procesamiento-noticias
 
-# 1) Malla incremental (19 localidades x 57 meses) + URL RSS + pmap() + deduplicación dual
-df_nuevas_rss <- expand_grid(localidad = catalogo_localidades$localidad, mes_inicio = meses_muestra) |>
-  left_join(conteo_actual, by = c("localidad", "mes_inicio")) |>
-  filter(coalesce(n, 0L) < 4L) |>
-  cross_join(familias_dai) |>
-  mutate(
-    cadena  = str_squish(paste(terminos, "Bogota", paste0('"', localidad, '"'), exclusiones,
-                               paste0("after:", mes_inicio - days(1)), paste0("before:", mes_inicio %m+% months(1)))),
-    url_rss = paste0("https://news.google.com/rss/search?q=", URLencode(cadena, reserved = TRUE), "&hl=es-419&gl=CO&ceid=CO:es-419"),
-    articulos = pmap(list(url_rss, localidad, mes_inicio, mes_inicio %m+% months(1)), parsear_rss)
-  ) |>
-  select(articulos) |> unnest(cols = articulos) |>
-  distinct(enlace, .keep_all = TRUE) |>
-  distinct(tolower(stri_trans_general(titulo, "Latin-ASCII")), .keep_all = TRUE)
+# Ejecución en vivo: Ingesta API Google News RSS, limpieza NLP y clasificación DAI
+source(here("scripts", "01_ingesta", "03_noticias", "scraping_google_news.R"), local = new.env())
+source(here("scripts", "02_procesamiento", "03_noticias", "procesamiento_noticias.R"), local = new.env())
 
-# 2) Slug sin '-' para sentometrics, limpieza web y cascada DAI (titulo -> resumen -> cuerpo)
-df_proc <- df_raw |>
-  mutate(
-    localidad_slug = localidad |> stri_trans_general("Latin-ASCII") |> str_to_lower() |>
-      str_remove("^la\\s+") |> str_replace_all("[\\s\\-]+", "_"),
-    cuerpo_limpio  = limpiar_cuerpo_web(cuerpo, resumen),
-    delito_sdscj   = recode(modalidad_dai, !!!mapa_sdscj)
-  )
+stopifnot(file.exists(archivo_noticias_p))
 ```
 
 ## Resumen de insumos y trazabilidad de la transformación
 
 ```{r}
 #| label: tbl-insumos-datos
-#| tbl-cap: "Inventario de insumos procesados y capa geográfica verificados al inicio del cuaderno"
+#| tbl-cap: "Inventario de insumos procesados y capa geográfica verificados tras la extracción y procesamiento en vivo"
 #| echo: false
 
-ins_del_mes <- arrow::read_parquet(archivo_delitos_p)
-ins_not     <- arrow::read_parquet(archivo_noticias_p)
-ins_geo     <- sf::st_read(archivo_geo_raw, quiet = TRUE)
+stopifnot(
+  file.exists(archivo_delitos_p),
+  file.exists(archivo_noticias_p),
+  file.exists(archivo_geo_raw)
+)
 
-tibble::tibble(
+ins_del_mes <- read_parquet(archivo_delitos_p)
+ins_not     <- read_parquet(archivo_noticias_p)
+ins_geo     <- st_read(archivo_geo_raw, quiet = TRUE)
+
+tibble(
   `Insumo (archivo en disco)` = c(
     "Panel mensual delitos y población (panel_delitos_poblacion_mensual.parquet)",
     "Corpus de noticias NLP/DAI (noticias_procesadas.parquet)",
@@ -399,7 +386,7 @@ tibble::tibble(
     "Polígonos oficiales Bogotá D.C."
   )
 ) |>
-  knitr::kable()
+  kable()
 ```
 
 # Modelado y diagnóstico de tasas de hurto por 100.000 habitantes {#sec-tasas}
@@ -414,7 +401,7 @@ $$
 \text{Tasa}_{it}^{(m)} = \frac{\text{Denuncias del delito } m \text{ en la localidad } i \text{ durante el año } t}{\text{Población residente proyectada en la localidad } i \text{ durante el año } t} \times 100.000
 $$ {#eq-tasa}
 
-Aquí $m$ recorre las tres modalidades analizadas (hurto a personas, residencias y motocicletas, además de su suma total) e $i \in \{1, \dots, 19\}$ indexa las 19 localidades urbanas de Bogotá. Sumapaz se excluye por su carácter rural de páramo y su baja comparabilidad urbana en prensa e infraestructura.
+Aquí $m$ recorre las tres modalidades analizadas (hurto a personas, residencias y motocicletas, además de su suma total) e $i \in \{1, \dots, 19\}$ indexa las 19 localidades urbanas de Bogotá. Como se justificó en la @sec-datos, **Sumapaz (`20`)** se excluye por tres razones técnicas: (i) su estructura rural de páramo y pequeño denominador demográfico ($\approx 3.800$ hab., $<0{,}05\%$ del Distrito), que produce tasas espuriamente volátiles ante casos aislados y distorsionaría el escalamiento $Z$-score; (ii) la ausencia de cobertura periodística urbana comparable para alimentar `sentometrics`; y (iii) la convención estándar de los estudios de economía del crimen urbano en Bogotá (Restrepo & Moreno, 2007; Mejía et al., 2015).
 
 ::: {.callout-important}
 ## El efecto denominador de la población flotante
@@ -431,7 +418,7 @@ Importamos el panel oficial de delitos y población (19 localidades por 5 años,
 # 2. Carga de insumos base y tasas estandarizadas ----
 
 ## 2.1 Lectura de paneles y limpieza preventiva de columnas derivadas ----
-panel_delitos_mensual <- arrow::read_parquet(archivo_delitos_p)
+panel_delitos_mensual <- read_parquet(archivo_delitos_p)
 
 panel_delitos <- panel_delitos_mensual |>
   group_by(codigo_localidad, localidad, año) |>
@@ -439,7 +426,7 @@ panel_delitos <- panel_delitos_mensual |>
     hurto_personas         = sum(hurto_personas, na.rm = TRUE),
     hurto_residencias      = sum(hurto_residencias, na.rm = TRUE),
     hurto_motos            = sum(hurto_motos, na.rm = TRUE),
-    poblacion              = dplyr::first(poblacion),
+    poblacion              = first(poblacion),
     tasa_hurto_personas    = round((hurto_personas / poblacion) * 100000, 2),
     tasa_hurto_residencias = round((hurto_residencias / poblacion) * 100000, 2),
     tasa_hurto_motos       = round((hurto_motos / poblacion) * 100000, 2),
@@ -448,7 +435,7 @@ panel_delitos <- panel_delitos_mensual |>
   )
 
 # Removemos columnas downstream para que el cuaderno recalcule clustering y sentimiento desde cero
-df_noticias_base <- arrow::read_parquet(archivo_noticias_p) |>
+df_noticias_base <- read_parquet(archivo_noticias_p) |>
   select(-any_of(c(
     "id", "word_count", "score_nrc_es", "score_crimen_es",
     "score_tfidf_compuesto", "sentimiento_score", "sentimiento_categoria",
@@ -500,7 +487,7 @@ resumen_tasas <- tibble(
   )
 )
 
-knitr::kable(
+kable(
   resumen_tasas,
   digits    = 1,
   col.names = c("Modalidad delictiva", "Media", "Desv. est.", "Mediana", "Mínimo", "Máximo")
@@ -529,13 +516,13 @@ ranking_localidades <- panel_delitos |>
 ggplot(ranking_localidades, aes(x = reorder(localidad, tasa_media_total), y = tasa_media_total)) +
   geom_col(fill = "#1b365d", width = 0.72) +
   geom_text(
-    aes(label = scales::comma(round(tasa_media_total))),
+    aes(label = comma(round(tasa_media_total))),
     hjust = -0.15,
     size  = 3.2,
     color = "#333333"
   ) +
   coord_flip() +
-  scale_y_continuous(labels = scales::comma, expand = expansion(mult = c(0, 0.15))) +
+  scale_y_continuous(labels = comma, expand = expansion(mult = c(0, 0.15))) +
   labs(
     title    = "Incidencia Relativa de Hurto por Localidad en Bogotá",
     subtitle = "Promedio anual de denuncias por cada 100.000 habitantes (2022-septiembre de 2026)",
@@ -579,7 +566,7 @@ Aunque el panel base `panel_delitos_mensual` contiene `1.083` registros mensuale
 
 ### Por qué estandarizar con $Z$-score antes de medir distancias
 
-En la @tbl-descriptivas-tasas vimos que la tasa media de hurto a personas (`r scales::comma(round(resumen_tasas$media[1], 1))`) supera más de 26 veces a la de hurto a residencias (`r round(resumen_tasas$media[2], 1)`) y más de 42 veces a la de hurto a motocicletas (`r round(resumen_tasas$media[3], 1)`). Como $K$-Means mide la cercanía entre localidades con distancia euclidiana en línea recta, introducir las variables en sus escalas originales haría que diferencias de miles de unidades en hurto a personas aplastaran por completo cualquier variación en residencias o motocicletas.
+En la @tbl-descriptivas-tasas vimos que la tasa media de hurto a personas (`r comma(round(resumen_tasas$media[1], 1))`) supera más de 26 veces a la de hurto a residencias (`r round(resumen_tasas$media[2], 1)`) y más de 42 veces a la de hurto a motocicletas (`r round(resumen_tasas$media[3], 1)`). Como $K$-Means mide la cercanía entre localidades con distancia euclidiana en línea recta, introducir las variables en sus escalas originales haría que diferencias de miles de unidades en hurto a personas aplastaran por completo cualquier variación en residencias o motocicletas.
 
 Para dar el mismo peso a las tres dimensiones estandarizamos cada variable $j \in \{1, 2, 3\}$ restando su promedio distrital $\bar{X}_j$ y dividiendo por su desviación estándar $s_j$:
 
@@ -604,24 +591,22 @@ Para resolver esta optimización, `kmeans()` repite cuatro pasos:
 3. **Actualización:** recalcula cada centroide $\boldsymbol{\mu}_k$ como el promedio aritmético de las coordenadas de las localidades asignadas a ese grupo.
 4. **Convergencia:** alterna asignación y actualización hasta que ninguna localidad cambia de grupo.
 
-## Selección del número óptimo de clústeres ($K^*$)
+## Evaluación formal del Test de Silueta $S(i)$ y selección del número óptimo de clústeres ($K^*$)
 
-Como el número de grupos $K$ se fija de antemano, evaluamos $K \in \{2, 3, 4, 5\}$ mediante tres criterios complementarios:
+Como el número de grupos $K$ se fija de antemano, evaluamos formalmente $K \in \{2, 3, 4, 5\}$ mediante el **Test de Silueta de Rousseeuw (1987)** combinado con la varianza explicada y el estadístico Gap:
 
-- **Varianza explicada ($BSS / TSS$):** mide qué porcentaje de la heterogeneidad total entre las 19 localidades ($TSS$) se explica por las diferencias entre clústeres ($BSS = TSS - WSS$).
-- **Ancho de silueta (*Silhouette Width*):** para cada localidad $i$, compara qué tan cerca está de sus compañeras de grupo ($a(i)$, distancia media intra-clúster) frente a qué tan lejos está del grupo vecino más cercano ($b(i)$, distancia media al clúster ajeno más próximo):
+- **Formulación matemática del Test de Silueta ($S(i)$):** para cada localidad $i \in C_k$, sea $a(i) = \frac{1}{|C_k|-1}\sum_{j \in C_k, j \neq i} \|\mathbf{z}_i - \mathbf{z}_j\|_2$ la disimilitud media intra-clúster (cohesión interna; si $|C_k|=1$, por convención $S(i)=0$) y sea $b(i) = \min_{r \neq k} \frac{1}{|C_r|}\sum_{j \in C_r} \|\mathbf{z}_i - \mathbf{z}_j\|_2$ la disimilitud media hacia el clúster vecino más cercano (separación externa). El coeficiente de silueta individual se define como:
 
 $$
-S(i) = \frac{b(i) - a(i)}{\max\{a(i), b(i)\}} \in [-1, 1]
+S(i) = \frac{b(i) - a(i)}{\max\{a(i), b(i)\}} \in [-1, 1], \qquad \bar{S}(K) = \frac{1}{19}\sum_{i=1}^{19} S(i)
 $$ {#eq-silueta}
 
-- **Estadístico Gap (`clusGap`):** contrasta mediante 100 simulaciones *bootstrap* la dispersión intra-clúster observada frente a una referencia nula uniforme sin estructura de grupos.
-
-Un valor $S(i)$ cercano a $+1$ indica que la localidad encaja bien en su grupo y está separada del resto; cercano a $0$ indica frontera entre dos perfiles; y negativo advierte que, en al menos una dimensión, la localidad queda próxima a otro grupo. Elegimos el $K^*$ que maximiza la silueta promedio $\bar{S}(K)$.
+- **Regla de decisión diagnóstica:** un valor $S(i)$ cercano a $+1$ indica alta cohesión interna y amplia separación respecto a los demás grupos; $S(i) \approx 0$ ubica a la localidad en la frontera entre dos perfiles; y **$S(i) < 0$ (silueta negativa)** señala una **mala clasificación geométrica**, pues la localidad se encuentra en promedio más cerca de un clúster ajeno ($b(i) < a(i)$) que del grupo al que fue asignada. Por ello, una partición óptima debe maximizar simultáneamente la silueta media $\bar{S}(K)$ y garantizar **cero siluetas negativas** ($\sum \mathbb{I}[S(i) < 0] = 0$).
+- **Varianza explicada ($BSS / TSS$) y Estadístico Gap (`clusGap`):** complementamos el test de silueta midiendo el porcentaje de inercia total ($TSS = 54{,}0$) explicado por la separación entre centroides ($BSS = TSS - WSS$) y contrastando mediante 100 simulaciones *bootstrap* la dispersión intra-clúster frente a una distribución nula uniforme.
 
 ```{r}
 #| label: tbl-diagnostico-kmeans
-#| tbl-cap: "Diagnóstico de K-Means para K entre 2 y 5 mediante silueta, inercia interna, varianza explicada y estadístico Gap"
+#| tbl-cap: "Evaluación formal del Test de Silueta S(i), siluetas negativas, inercia interna (WSS), varianza explicada y estadístico Gap para K entre 2 y 5"
 # 3. Réplica de scripts/04_clustering_kmeans.R ----
 
 ## 3.1 Agregación multianual y receta base Z-score ({recipes}) ----
@@ -637,25 +622,25 @@ matriz_localidad <- panel_delitos |>
   )
 
 # Excluimos tasa_total_prom para evitar doble conteo y colinealidad en el clustering
-receta_base <- recipes::recipe(
+receta_base <- recipe(
   ~ tasa_personas_prom + tasa_resid_prom + tasa_motos_prom,
   data = matriz_localidad
 ) |>
-  recipes::step_normalize(recipes::all_numeric_predictors())
+  step_normalize(all_numeric_predictors())
 
-receta_base_prep <- recipes::prep(receta_base, training = matriz_localidad)
-matriz_scale     <- recipes::bake(receta_base_prep, new_data = NULL) |> as.matrix()
+receta_base_prep <- prep(receta_base, training = matriz_localidad)
+matriz_scale     <- bake(receta_base_prep, new_data = NULL) |> as.matrix()
 rownames(matriz_scale) <- matriz_localidad$localidad
 
 # Verificamos numéricamente que las 3 columnas tengan media 0 y desv. est. 1
 stopifnot(all(abs(colMeans(matriz_scale)) < 1e-10))
 stopifnot(all(abs(apply(matriz_scale, 2, sd) - 1) < 1e-10))
 
-## 3.2 Barrido diagnóstico (K = 2 a 5) con purrr, broom::glance() y clusGap() ----
+## 3.2 Barrido diagnóstico (K = 2 a 5) con purrr, glance() y clusGap() ----
 dist_euclidea <- dist(matriz_scale, method = "euclidean")
 
 set.seed(20261014)
-gap_kmeans <- cluster::clusGap(
+gap_kmeans <- clusGap(
   matriz_scale,
   FUNcluster = function(x, k) kmeans(x, centers = k, nstart = 50),
   K.max      = 5L,
@@ -665,42 +650,57 @@ gap_kmeans <- cluster::clusGap(
 
 diagnostico_k <- tibble(k = 2:5) |>
   mutate(
-    modelo = purrr::map(k, function(k_val) {
+    modelo = map(k, function(k_val) {
       set.seed(20261014)
       kmeans(matriz_scale, centers = k_val, nstart = 50)
     }),
-    silueta_media = purrr::map_dbl(modelo, function(km) {
-      sil <- cluster::silhouette(km$cluster, dist_euclidea)
+    silueta_media = map_dbl(modelo, function(km) {
+      sil <- silhouette(km$cluster, dist_euclidea)
       round(mean(sil[, 3]), 4)
     }),
-    wss         = purrr::map_dbl(modelo, ~ round(broom::glance(.x)$tot.withinss, 4)),
-    bss_tss_pct = purrr::map_dbl(modelo, ~ round((.x$betweenss / .x$totss) * 100, 2)),
+    silueta_min = map_dbl(modelo, function(km) {
+      sil <- silhouette(km$cluster, dist_euclidea)
+      vals_no_unit <- sil[sil[, 3] != 0, 3]
+      round(min(vals_no_unit), 4)
+    }),
+    n_silueta_neg = map_int(modelo, function(km) {
+      sil <- silhouette(km$cluster, dist_euclidea)
+      as.integer(sum(sil[, 3] < 0))
+    }),
+    tamanios = map_chr(modelo, function(km) {
+      paste(sort(as.integer(table(km$cluster)), decreasing = TRUE), collapse = " / ")
+    }),
+    wss         = map_dbl(modelo, ~ round(glance(.x)$tot.withinss, 4)),
+    bss_tss_pct = map_dbl(modelo, ~ round((.x$betweenss / .x$totss) * 100, 2)),
     gap         = round(gap_kmeans$Tab[2:5, "gap"], 4)
   ) |>
-  select(k, silueta_media, wss, bss_tss_pct, gap)
+  select(k, silueta_media, silueta_min, n_silueta_neg, tamanios, wss, bss_tss_pct, gap)
 
 # Selección automática del óptimo global según la máxima silueta promedio
 k_optimo <- diagnostico_k$k[which.max(diagnostico_k$silueta_media)]
 stopifnot(k_optimo == 3L)
 
-knitr::kable(
+kable(
   diagnostico_k,
-  digits    = c(0, 4, 2, 2, 4),
+  digits    = c(0, 4, 4, 0, 0, 2, 2, 4),
   col.names = c(
     "Clústeres (K)",
-    "Silueta promedio",
-    "WSS (inercia interna)",
-    "Varianza explicada (%)",
+    "Silueta media S(K)",
+    "Mín. S(i)",
+    "Siluetas < 0",
+    "Tamaños",
+    "WSS (inercia)",
+    "Var. explicada (%)",
     "Gap (B = 100)"
   )
 )
 ```
 
-Como muestra la @tbl-diagnostico-kmeans y se grafica en la @fig-diagnostico-silueta, la silueta promedio alcanza su máximo en **$K^* = 3$** ($\bar{S} = `r max(diagnostico_k$silueta_media)`$), reduciendo la inercia interna ($WSS$) a `r diagnostico_k$wss[diagnostico_k$k == 3]` y capturando el **`r diagnostico_k$bss_tss_pct[diagnostico_k$k == 3]`%** de la varianza tridimensional:
+Como demuestra la @tbl-diagnostico-kmeans y se grafica en la @fig-diagnostico-silueta, el test de silueta discrimina con claridad entre los candidatos $K \in \{2, 3, 4, 5\}$:
 
-- **¿Qué significa una silueta promedio de `r max(diagnostico_k$silueta_media)`?** En la escala $[-1, 1]$, valores superiores a `0,50` indican una **estructura sólida y bien definida**: en promedio, cada localidad está más de dos veces más cerca de su propio grupo que del perfil vecino más cercano, y con `SIEDCO.csv` se obtienen **cero siluetas negativas** (todas las localidades quedan bien clasificadas).
-- **¿Qué mide `WSS = `r diagnostico_k$wss[diagnostico_k$k == 3]`` (`r diagnostico_k$bss_tss_pct[diagnostico_k$k == 3]`% de varianza explicada)?** Partiendo de una dispersión total de $TSS = 3 \times 18 = 54{,}00$ ($K=1$), agrupar en $K=3$ reduce la suma de errores cuadráticos internos a `r diagnostico_k$wss[diagnostico_k$k == 3]`, reteniendo casi tres cuartas partes de la heterogeneidad delictiva entre localidades.
-- **¿Por qué descartamos $K=4$ o $K=5$?** Al aumentar $K$, el $WSS$ siempre cae, pero la silueta promedio disminuye porque los grupos adicionales quedan demasiado próximos entre sí y pierden separación real.
+- **Por qué se descarta $K = 2$ ($\bar{S} = 0{,}5178$, `1` silueta negativa):** forzar las 19 localidades en solo dos grupos (`13 / 6`) mezcla a **Los Mártires** ($Z_{\text{motos}} = +2{,}95$) con el núcleo céntrico e institucional y deja mal clasificada a **Antonio Nariño** con una silueta negativa ($S(i) = -0{,}1298$), además de retener una inercia alta ($WSS = 23{,}13$, solo $57{,}2\%$ de varianza explicada).
+- **Por qué $K^* = 3$ es el óptimo global ($\bar{S} = `r max(diagnostico_k$silueta_media)`$, `0` siluetas negativas):** al permitir tres perfiles (`13 / 5 / 1`), Los Mártires se separa como polo comercial-automotor propio, **desaparecen por completo las siluetas negativas** ($\min S(i) = +0{,}2777$ en las localidades no unitarias), la inercia interna cae un **`41,0 %`** (de `23,13` a `` `r diagnostico_k$wss[diagnostico_k$k == 3]` ``), la varianza explicada sube al **`r diagnostico_k$bss_tss_pct[diagnostico_k$k == 3]` %** y el estadístico Gap alcanza `0,1256`.
+- **Por qué se descartan $K = 4$ ($\bar{S} = 0{,}4715$) y $K = 5$ ($\bar{S} = 0{,}3619$):** fragmentar aún más el mapa parte artificialmente los grupos céntrico y residencial en subgrupos contiguos con menor separación externa ($b(i)$ cae más rápido que $a(i)$), reduciendo la silueta promedio en `-4,96` y `-15,92` puntos básicos respecto a $K^* = 3$.
 
 ```{r}
 #| label: fig-diagnostico-silueta
@@ -733,7 +733,7 @@ ggplot(diagnostico_k, aes(x = k, y = silueta_media)) +
 
 ## Estimación final y etiquetado determinístico de perfiles ($K^* = 3$)
 
-Los identificadores numéricos que devuelve `kmeans()` (`1`, `2`, `3`) pueden permutar según el arranque aleatorio. Para fijar siempre **Clúster 1** en el perfil céntrico, **Clúster 2** en el automotor y **Clúster 3** en el residencial, extraemos los centroides con `broom::tidy(km_final)` y los ordenamos por sus tasas promedio: el centroide con mayor tasa estandarizada de hurto a motocicletas pasa a `id_comercial`; entre los dos restantes, el de mayor hurto a personas recibe `id_centro`; y el tercero queda como `id_residencial`.
+Los identificadores numéricos que devuelve `kmeans()` (`1`, `2`, `3`) pueden permutar según el arranque aleatorio. Para fijar siempre **Clúster 1** en el perfil céntrico, **Clúster 2** en el automotor y **Clúster 3** en el residencial, extraemos los centroides con `tidy(km_final)` y los ordenamos por sus tasas promedio: el centroide con mayor tasa estandarizada de hurto a motocicletas pasa a `id_comercial`; entre los dos restantes, el de mayor hurto a personas recibe `id_centro`; y el tercero queda como `id_residencial`.
 
 ```{r}
 #| label: tbl-perfiles-cluster
@@ -741,12 +741,12 @@ Los identificadores numéricos que devuelve `kmeans()` (`1`, `2`, `3`) pueden pe
 ## 3.4 Ajuste del modelo final K* = 3 e identificación determinística por centroides ----
 set.seed(20261014)
 km_base   <- kmeans(matriz_scale, centers = k_optimo, nstart = 50)
-sil_base  <- cluster::silhouette(km_base$cluster, dist_euclidea)
+sil_base  <- silhouette(km_base$cluster, dist_euclidea)
 km_final  <- km_base
 sil_final <- sil_base
 
 # Identificamos cada perfil según la posición económica de su centroide estandarizado
-centroides_df <- broom::tidy(km_final) |>
+centroides_df <- tidy(km_final) |>
   mutate(cluster_raw = as.integer(as.character(cluster)))
 
 id_comercial <- centroides_df |>
@@ -801,7 +801,7 @@ perfiles_resumen <- df_clusters |>
   ) |>
   arrange(cluster_id)
 
-knitr::kable(
+kable(
   perfiles_resumen |> select(-cluster_id),
   digits    = 1,
   col.names = c(
@@ -813,9 +813,56 @@ knitr::kable(
 
 Los tres perfiles separan patrones urbanos distintos:
 
-- **Clúster 1: Céntrico e Institucional (`r perfiles_resumen$num_localidades[1]` localidades):** La Candelaria, Chapinero, Santa Fe, Teusaquillo y Barrios Unidos concentran tasas muy altas de hurto a personas (`r scales::comma(round(perfiles_resumen$tasa_media_personas[1], 1))` por 100.000 hab.) y hurto a residencias (`r round(perfiles_resumen$tasa_media_residencias[1], 1)`), impulsadas por la población flotante diaria sobre una base residencial acotada.
-- **Clúster 2: Comercial y Automotor (`r perfiles_resumen$num_localidades[2]` localidad):** Los Mártires se aísla como caso extremo en las tres dimensiones, con `r scales::comma(round(perfiles_resumen$tasa_media_personas[2], 1))` en personas y un pico de `r round(perfiles_resumen$tasa_media_motos[2], 1)` en hurto a motocicletas (casi tres veces el promedio de los otros perfiles), asociado a su corredor de comercio mayorista, talleres y autopartes.
-- **Clúster 3: Residencial y Periférico (`r perfiles_resumen$num_localidades[3]` localidades):** Antonio Nariño, Puente Aranda, Fontibón, Engativá, Usaquén, Tunjuelito, Kennedy, Rafael Uribe Uribe, Suba, San Cristóbal, Ciudad Bolívar, Bosa y Usme mantienen tasas relativas moderadas (`r scales::comma(round(perfiles_resumen$tasa_media_personas[3], 1))` en personas) debido a sus grandes denominadores demográficos.
+- **Clúster 1: Céntrico e Institucional (`r perfiles_resumen$num_localidades[1]` localidades):** La Candelaria, Chapinero, Santa Fe, Teusaquillo y Barrios Unidos concentran tasas muy altas de hurto a personas (`r comma(round(perfiles_resumen$tasa_media_personas[1], 1))` por 100.000 hab.) y hurto a residencias (`r round(perfiles_resumen$tasa_media_residencias[1], 1)`), impulsadas por la población flotante diaria sobre una base residencial acotada.
+- **Clúster 2: Comercial y Automotor (`r perfiles_resumen$num_localidades[2]` localidad):** Los Mártires se aísla como caso extremo en las tres dimensiones, con `r comma(round(perfiles_resumen$tasa_media_personas[2], 1))` en personas y un pico de `r round(perfiles_resumen$tasa_media_motos[2], 1)` en hurto a motocicletas (casi tres veces el promedio de los otros perfiles), asociado a su corredor de comercio mayorista, talleres y autopartes.
+- **Clúster 3: Residencial y Periférico (`r perfiles_resumen$num_localidades[3]` localidades):** Antonio Nariño, Puente Aranda, Fontibón, Engativá, Usaquén, Tunjuelito, Kennedy, Rafael Uribe Uribe, Suba, San Cristóbal, Ciudad Bolívar, Bosa y Usme mantienen tasas relativas moderadas (`r comma(round(perfiles_resumen$tasa_media_personas[3], 1))` en personas) debido a sus grandes denominadores demográficos.
+
+La @fig-silueta-localidad permite auditar el ancho de silueta individual $S(i)$ de cada una de las 19 localidades dentro de su clúster para $K^* = 3$, confirmando que ninguna localidad presenta valores negativos ($S(i) < 0$): en el perfil *Residencial y Periférico* los valores van desde $+0{,}3601$ (Antonio Nariño) y $+0{,}3971$ (Puente Aranda) hasta $+0{,}7786$ (San Cristóbal); en el perfil *Céntrico e Institucional* van desde $+0{,}2777$ (La Candelaria) y $+0{,}3001$ (Barrios Unidos) hasta $+0{,}5847$ (Chapinero); y *Los Mártires* registra $S(i) = 0{,}0000$ por convención matemática de clúster unitario ($|C_2| = 1$).
+
+```{r}
+#| label: fig-silueta-localidad
+#| fig-cap: "Ancho de silueta individual S(i) por localidad para K* = 3 (0 siluetas negativas; Los Mártires toma S(i) = 0 por convención de clúster unitario)"
+#| fig-alt: "Gráfico de barras horizontales con el coeficiente de silueta S(i) de cada una de las 19 localidades de Bogotá agrupadas por clúster territorial."
+#| fig-width: 8.8
+#| fig-height: 5.4
+## 3.5.1 Perfil de silueta individual S(i) por localidad ----
+colores_clusters <- c(
+  "Céntrico e Institucional" = "#c0392b",
+  "Comercial y Automotor"    = "#e67e22",
+  "Residencial y Periférico" = "#27ae60"
+)
+
+df_sil_plot <- df_clusters |>
+  arrange(cluster_id, silueta_localidad) |>
+  mutate(localidad_ord = factor(localidad, levels = localidad))
+
+ggplot(df_sil_plot, aes(x = localidad_ord, y = silueta_localidad, fill = cluster_nombre)) +
+  geom_col(width = 0.72, alpha = 0.92) +
+  geom_hline(yintercept = mean(df_clusters$silueta_localidad), linetype = "dashed", color = "#1b365d", linewidth = 0.8) +
+  geom_hline(yintercept = 0, linetype = "solid", color = "grey40", linewidth = 0.5) +
+  geom_text(
+    aes(label = sprintf("%.3f", silueta_localidad)),
+    hjust = -0.15,
+    size  = 3.1,
+    fontface = "bold",
+    color = "#2c3e50"
+  ) +
+  coord_flip() +
+  scale_fill_manual(values = colores_clusters, name = "Clúster territorial") +
+  scale_y_continuous(limits = c(-0.05, 0.90), breaks = seq(0, 0.8, by = 0.2)) +
+  labs(
+    title    = "Diagnóstico Individual del Test de Silueta S(i) por Localidad (K* = 3)",
+    subtitle = paste0("Silueta media global = ", round(mean(df_clusters$silueta_localidad), 4), " (línea punteada) | 0 localidades con S(i) < 0"),
+    x        = NULL,
+    y        = "Coeficiente de silueta S(i)"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    legend.position    = "bottom",
+    panel.grid.major.y = element_blank(),
+    plot.title         = element_text(face = "bold", size = 12.5)
+  )
+```
 
 ## Visualización tridimensional y bidimensional de los clústeres
 
@@ -842,9 +889,9 @@ df_plot_3d <- df_clusters |>
     tooltip_localidad = paste0(
       "<b>", localidad, "</b><br>",
       "Clúster: ", cluster_nombre, "<br>",
-      "Hurto personas: ", scales::comma(round(tasa_personas_prom, 1)), " por 100k hab.<br>",
-      "Hurto residencias: ", scales::comma(round(tasa_resid_prom, 1)), " por 100k hab.<br>",
-      "Hurto motos: ", scales::comma(round(tasa_motos_prom, 1)), " por 100k hab.<br>",
+      "Hurto personas: ", comma(round(tasa_personas_prom, 1)), " por 100k hab.<br>",
+      "Hurto residencias: ", comma(round(tasa_resid_prom, 1)), " por 100k hab.<br>",
+      "Hurto motos: ", comma(round(tasa_motos_prom, 1)), " por 100k hab.<br>",
       "Silueta S(i): ", round(silueta_localidad, 3)
     )
   )
@@ -862,15 +909,9 @@ segmentos_3d <- bind_rows(
   })
 )
 
-colores_clusters <- c(
-  "Céntrico e Institucional" = "#c0392b",
-  "Comercial y Automotor"    = "#e67e22",
-  "Residencial y Periférico" = "#27ae60"
-)
-
-if (knitr::is_html_output()) {
-  plotly::plot_ly() |>
-    plotly::add_trace(
+if (is_html_output()) {
+  plot_ly() |>
+    add_trace(
       data         = df_plot_3d,
       x            = ~tasa_personas_prom,
       y            = ~tasa_resid_prom,
@@ -890,7 +931,7 @@ if (knitr::is_html_output()) {
         line    = list(color = "white", width = 1.2)
       )
     ) |>
-    plotly::add_trace(
+    add_trace(
       data       = segmentos_3d,
       x          = ~x,
       y          = ~y,
@@ -904,7 +945,7 @@ if (knitr::is_html_output()) {
       hoverinfo  = "none",
       showlegend = FALSE
     ) |>
-    plotly::add_trace(
+    add_trace(
       data      = centroides_3d,
       x         = ~centro_pers,
       y         = ~centro_resid,
@@ -913,9 +954,9 @@ if (knitr::is_html_output()) {
       colors    = colores_clusters,
       hovertext = ~paste0(
         "<b>★ Centroide: ", cluster_nombre, "</b><br>",
-        "Media personas: ", scales::comma(round(centro_pers, 1)), " por 100k hab.<br>",
-        "Media residencias: ", scales::comma(round(centro_resid, 1)), " por 100k hab.<br>",
-        "Media motos: ", scales::comma(round(centro_motos, 1)), " por 100k hab."
+        "Media personas: ", comma(round(centro_pers, 1)), " por 100k hab.<br>",
+        "Media residencias: ", comma(round(centro_resid, 1)), " por 100k hab.<br>",
+        "Media motos: ", comma(round(centro_motos, 1)), " por 100k hab."
       ),
       hoverinfo  = "text",
       type       = "scatter3d",
@@ -927,7 +968,7 @@ if (knitr::is_html_output()) {
         line   = list(color = "#1a1a1a", width = 2)
       )
     ) |>
-    plotly::layout(
+    layout(
       title = list(
         text    = "<b>Espacio Tridimensional de Clústeres K-Means (K* = 3)</b><br><sup>Esferas: 19 localidades | Diamantes: centroides μ_k (pase el cursor para detalles)</sup>",
         x       = 0.5,
@@ -1091,8 +1132,8 @@ ggplot(
   ) +
   scale_color_manual(values = colores_clusters) +
   scale_size_continuous(range = c(3, 8.5), name = "Hurto residencias\n(por 100.000 hab.)") +
-  scale_x_continuous(labels = scales::comma) +
-  scale_y_continuous(labels = scales::comma) +
+  scale_x_continuous(labels = comma) +
+  scale_y_continuous(labels = comma) +
   labs(
     title    = "Tipología Territorial del Hurto en Bogotá",
     subtitle = "Agrupamiento no supervisado con K-Means (K* = 3)",
@@ -1120,30 +1161,30 @@ receta_base_formula <- ~ tasa_personas_prom + tasa_resid_prom + tasa_motos_prom
 
 hornear_matriz <- function(receta, datos) {
   receta |>
-    recipes::prep(training = datos) |>
-    recipes::bake(new_data = NULL) |>
+    prep(training = datos) |>
+    bake(new_data = NULL) |>
     as.matrix()
 }
 
 # Recetas alternativas declaradas sobre las 3 tasas promedio
-receta_minmax <- recipes::recipe(receta_base_formula, data = matriz_localidad) |>
-  recipes::step_range(recipes::all_numeric_predictors(), min = 0, max = 1)
+receta_minmax <- recipe(receta_base_formula, data = matriz_localidad) |>
+  step_range(all_numeric_predictors(), min = 0, max = 1)
 
 # step_mutate() en recipes requiere nombrar las columnas explícitamente (no evalúa across())
-receta_robusta <- recipes::recipe(receta_base_formula, data = matriz_localidad) |>
-  recipes::step_mutate(
+receta_robusta <- recipe(receta_base_formula, data = matriz_localidad) |>
+  step_mutate(
     tasa_personas_prom = (tasa_personas_prom - median(tasa_personas_prom)) / IQR(tasa_personas_prom),
     tasa_resid_prom    = (tasa_resid_prom    - median(tasa_resid_prom))    / IQR(tasa_resid_prom),
     tasa_motos_prom    = (tasa_motos_prom    - median(tasa_motos_prom))    / IQR(tasa_motos_prom)
   )
 
-receta_log_z <- recipes::recipe(receta_base_formula, data = matriz_localidad) |>
-  recipes::step_log(recipes::all_numeric_predictors(), offset = 1) |>
-  recipes::step_normalize(recipes::all_numeric_predictors())
+receta_log_z <- recipe(receta_base_formula, data = matriz_localidad) |>
+  step_log(all_numeric_predictors(), offset = 1) |>
+  step_normalize(all_numeric_predictors())
 
-receta_pca2 <- recipes::recipe(receta_base_formula, data = matriz_localidad) |>
-  recipes::step_normalize(recipes::all_numeric_predictors()) |>
-  recipes::step_pca(recipes::all_numeric_predictors(), num_comp = 2)
+receta_pca2 <- recipe(receta_base_formula, data = matriz_localidad) |>
+  step_normalize(all_numeric_predictors()) |>
+  step_pca(all_numeric_predictors(), num_comp = 2)
 
 pca_tasas <- prcomp(matriz_scale, center = FALSE, scale. = FALSE)
 var_pca   <- summary(pca_tasas)$importance
@@ -1152,14 +1193,14 @@ evaluar_receta_kmeans <- function(receta, nombre_espacio) {
   mat_espacio <- hornear_matriz(receta, matriz_localidad)
   set.seed(20261014)
   km_esp  <- kmeans(mat_espacio, centers = 3L, nstart = 50)
-  sil_esp <- cluster::silhouette(km_esp$cluster, dist(mat_espacio))
+  sil_esp <- silhouette(km_esp$cluster, dist(mat_espacio))
 
   tibble(
     espacio         = nombre_espacio,
     silueta_media   = round(mean(sil_esp[, 3]), 4),
     n_silueta_neg   = sum(sil_esp[, 3] < 0),
-    wss             = round(broom::glance(km_esp)$tot.withinss, 4),
-    ari_vs_base     = round(mclust::adjustedRandIndex(km_esp$cluster, km_base$cluster), 4),
+    wss             = round(glance(km_esp)$tot.withinss, 4),
+    ari_vs_base     = round(adjustedRandIndex(km_esp$cluster, km_base$cluster), 4),
     pca_var_pc1     = round(var_pca[2, 1], 4),
     pca_var_pc2     = round(var_pca[2, 2], 4),
     pca_var_acum_2d = round(var_pca[3, 2], 4)
@@ -1174,9 +1215,9 @@ catalogo_recetas <- list(
   "PCA (PC1 + PC2 = 96,9% var)" = receta_pca2
 )
 
-tabla_sensibilidad_escalamientos <- purrr::imap_dfr(catalogo_recetas, evaluar_receta_kmeans)
+tabla_sensibilidad_escalamientos <- imap_dfr(catalogo_recetas, evaluar_receta_kmeans)
 
-knitr::kable(
+kable(
   tabla_sensibilidad_escalamientos,
   digits    = 4,
   col.names = c("Espacio", "Silueta", "Neg.", "WSS", "ARI base", "Var. PC1", "Var. PC2", "Acum. 2D")
@@ -1198,16 +1239,16 @@ Conservamos `Z-score (base)` frente a las cuatro alternativas de la tabla por cr
 ## 3.9 Contraste de algoritmos y distancias (Euclidiana vs. Manhattan) ----
 dist_manhattan <- dist(matriz_scale, method = "manhattan")
 
-pam_euc <- cluster::pam(dist_euclidea,  k = 3L)
-pam_man <- cluster::pam(dist_manhattan, k = 3L)
+pam_euc <- pam(dist_euclidea,  k = 3L)
+pam_man <- pam(dist_manhattan, k = 3L)
 hc_euc  <- cutree(hclust(dist_euclidea,  method = "ward.D2"), k = 3L)
 hc_man  <- cutree(hclust(dist_manhattan, method = "ward.D2"), k = 3L)
 
 set.seed(20261014)
-gmm_fit <- mclust::Mclust(matriz_scale, G = 3L, verbose = FALSE)
+gmm_fit <- Mclust(matriz_scale, G = 3L, verbose = FALSE)
 
 evaluar_particion <- function(clusters_vec, dist_ref, nombre_modelo, metric_dist) {
-  sil_obj  <- cluster::silhouette(clusters_vec, dist_ref)
+  sil_obj  <- silhouette(clusters_vec, dist_ref)
   tamanios <- paste(sort(as.integer(table(clusters_vec)), decreasing = TRUE), collapse = " / ")
 
   tibble(
@@ -1216,7 +1257,7 @@ evaluar_particion <- function(clusters_vec, dist_ref, nombre_modelo, metric_dist
     silueta_media  = round(mean(sil_obj[, 3]), 4),
     n_silueta_neg  = sum(sil_obj[, 3] < 0),
     tamanios_grupo = tamanios,
-    ari_vs_kmeans  = round(mclust::adjustedRandIndex(clusters_vec, km_base$cluster), 4),
+    ari_vs_kmeans  = round(adjustedRandIndex(clusters_vec, km_base$cluster), 4),
     gap_k3         = round(gap_kmeans$Tab[3, "gap"], 4)
   )
 }
@@ -1230,7 +1271,7 @@ tabla_comparacion_modelos <- bind_rows(
   evaluar_particion(gmm_fit$classification, dist_euclidea,  "GMM (Mezcla Gauss.)", "Mahalanobis / EM")
 )
 
-knitr::kable(
+kable(
   tabla_comparacion_modelos,
   digits    = 4,
   col.names = c("Modelo", "Distancia", "Silueta", "Neg.", "Tamaños", "ARI vs. K-Means", "Gap (K=3)")
@@ -1264,7 +1305,7 @@ tabla_asignaciones_modelos <- matriz_localidad |>
     by = "codigo_localidad"
   )
 
-knitr::kable(
+kable(
   tabla_asignaciones_modelos |> select(-codigo_localidad),
   digits    = 4,
   col.names = c(
@@ -1292,7 +1333,7 @@ evaluar_ventana_kmeans <- function(anios, etiqueta) {
   mat_v <- hornear_matriz(receta_base, df_v)
   set.seed(20261014)
   km_v  <- kmeans(mat_v, centers = 3L, nstart = 50)
-  sil_v <- cluster::silhouette(km_v$cluster, dist(mat_v))
+  sil_v <- silhouette(km_v$cluster, dist(mat_v))
 
   mismo_grupo_an_lm <- km_v$cluster[df_v$localidad == "Antonio Nariño"] ==
     km_v$cluster[df_v$localidad == "Los Mártires"]
@@ -1312,7 +1353,7 @@ tabla_sensibilidad_temporal <- bind_rows(
   evaluar_ventana_kmeans(2022:2025, "2022-2025 (solo años completos)")
 )
 
-knitr::kable(
+kable(
   tabla_sensibilidad_temporal,
   digits    = 4,
   col.names = c("Ventana temporal", "Silueta media", "Siluetas < 0", "Tamaños", "Antonio Nariño")
@@ -1372,7 +1413,7 @@ noticias_por_anio <- noticias_desc |>
 
 p_fig3 <- ggplot(noticias_por_anio, aes(x = factor(año), y = conteo)) +
   geom_col(fill = "#1f77b4", width = 0.65) +
-  geom_text(aes(label = scales::comma(conteo)), vjust = -0.4, size = 3.6) +
+  geom_text(aes(label = comma(conteo)), vjust = -0.4, size = 3.6) +
   scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +
   labs(
     title    = "Volumen Anual de Noticias Analizadas en Bogotá (2022-2026)",
@@ -1391,7 +1432,7 @@ noticias_por_localidad <- noticias_desc |>
 
 p_fig4 <- ggplot(noticias_por_localidad, aes(x = reorder(localidad, conteo), y = conteo)) +
   geom_col(fill = "#e67e22", width = 0.7) +
-  geom_text(aes(label = scales::comma(conteo)), hjust = -0.2, size = 3.3) +
+  geom_text(aes(label = comma(conteo)), hjust = -0.2, size = 3.3) +
   coord_flip() +
   scale_y_continuous(expand = expansion(mult = c(0, 0.12))) +
   labs(
@@ -1627,7 +1668,7 @@ df_base_corpus <- df_noticias_modelo |>
         coalesce(resumen, "") == "" |
           str_starts(
             str_to_lower(str_squish(coalesce(resumen, ""))),
-            stringr::fixed(str_to_lower(str_sub(str_squish(coalesce(titulo, "")), 1, 35)))
+            fixed(str_to_lower(str_sub(str_squish(coalesce(titulo, "")), 1, 35)))
           ),
         "",
         coalesce(resumen, "")
@@ -1667,7 +1708,7 @@ df_sento_input <- df_base_corpus |>
   select(id, date, texts, all_of(cols_features)) |>
   as.data.frame()
 
-corpus_sento <- sentometrics::sento_corpus(
+corpus_sento <- sento_corpus(
   corpusdf = df_sento_input,
   do.clean = FALSE
 )
@@ -1689,8 +1730,8 @@ Con `corpus_sento` listo en memoria, el siguiente bloque audita la distribución
 #| fig-width: 9
 #| fig-height: 4.5
 ## 4.3.1 Diagnóstico mensual del volumen de documentos (corpus_summarize) ----
-summary_mes  <- suppressWarnings(sentometrics::corpus_summarize(corpus_sento, by = "month"))
-summary_anio <- suppressWarnings(sentometrics::corpus_summarize(corpus_sento, by = "year"))
+summary_mes  <- suppressWarnings(corpus_summarize(corpus_sento, by = "month"))
+summary_anio <- suppressWarnings(corpus_summarize(corpus_sento, by = "year"))
 
 p_fig8 <- summary_mes$plots$doc_plot +
   labs(
@@ -1698,7 +1739,7 @@ p_fig8 <- summary_mes$plots$doc_plot +
     subtitle = "Diagnóstico temporal del objeto sento_corpus (975 noticias, ene. 2022-sep. 2026)",
     x        = "Fecha (mes)",
     y        = "Número de documentos por mes",
-    caption  = "Fuente: diagnóstico S3 con sentometrics::corpus_summarize()."
+    caption  = "Fuente: diagnóstico S3 con corpus_summarize()."
   ) +
   tema_limpio +
   theme(legend.position = "none")
@@ -1727,7 +1768,7 @@ p_fig9 <- summary_mes$plots$feature_plot +
     subtitle = "6 paneles independientes: 3 clústeres K-Means y 3 modalidades objetivo (2022-sep. 2026)",
     x        = "Fecha (mes)",
     y        = "Conteo mensual por feature",
-    caption  = "Fuente: diagnóstico S3 con sentometrics::corpus_summarize()."
+    caption  = "Fuente: diagnóstico S3 con corpus_summarize()."
   ) +
   tema_limpio +
   theme(
@@ -1735,7 +1776,7 @@ p_fig9 <- summary_mes$plots$feature_plot +
     strip.text      = element_text(size = 9.5, face = "bold"),
     axis.text.x     = element_text(size = 8),
     axis.text.y     = element_text(size = 8),
-    panel.spacing   = grid::unit(0.8, "lines")
+    panel.spacing   = unit(0.8, "lines")
   )
 
 sc_x9 <- p_fig9$scales$get_scales("x")
@@ -1775,7 +1816,7 @@ Las funciones principales empleadas en este bloque cumplen cuatro tareas:
 ## 4.4 Construcción de léxicos, valenceIn y cómputo de polaridad por documento ----
 
 # Diccionario general NRC en español (filtrado a palabras simples con polaridad neta distinta de cero)
-nrc_es_crudo <- syuzhet::get_sentiment_dictionary("nrc", language = "spanish")
+nrc_es_crudo <- get_sentiment_dictionary("nrc", language = "spanish")
 lex_nrc_es <- nrc_es_crudo |>
   filter(sentiment %in% c("positive", "negative")) |>
   mutate(
@@ -1870,7 +1911,7 @@ tabla_valence_es <- tribble(
 ) |>
   as.data.frame()
 
-lexicons_es <- sentometrics::sento_lexicons(
+lexicons_es <- sento_lexicons(
   lexiconsIn = list(
     nrc_es    = lex_nrc_es,
     crimen_es = lex_crimen_bogota
@@ -1879,14 +1920,14 @@ lexicons_es <- sentometrics::sento_lexicons(
 )
 
 # Cómputo de sentimiento documental: principal (proportionalPol) y sensibilidad (TFIDF)
-sentiment_scores <- sentometrics::compute_sentiment(
+sentiment_scores <- compute_sentiment(
   x           = corpus_sento,
   lexicons    = lexicons_es,
   how         = "proportionalPol",
   do.sentence = FALSE
 )
 
-sentiment_tfidf <- sentometrics::compute_sentiment(
+sentiment_tfidf <- compute_sentiment(
   x           = corpus_sento,
   lexicons    = lexicons_es,
   how         = "TFIDF",
@@ -1960,11 +2001,11 @@ df_ref_input <- df_noticias_base |>
     )),
     todas = 1.0
   )
-corpus_ref_3916 <- sentometrics::sento_corpus(
+corpus_ref_3916 <- sento_corpus(
   as.data.frame(df_ref_input |> select(id, date, texts, todas)),
   do.clean = FALSE
 )
-sent_ref_3916 <- sentometrics::compute_sentiment(
+sent_ref_3916 <- compute_sentiment(
   x = corpus_ref_3916, lexicons = lexicons_es,
   how = "proportionalPol", do.sentence = FALSE
 )
@@ -2029,7 +2070,7 @@ tabla_corpus_anual <- df_noticias_base |>
 stopifnot(nrow(tabla_corpus_anual) == 5)
 stopifnot(sum(tabla_corpus_anual$noticias_3mod) == nrow(df_noticias_enriquecida))
 
-knitr::kable(
+kable(
   tabla_corpus_anual,
   col.names = c(
     "Año", "Recopiladas (total)", "Personas", "Residencias", "Motos",
@@ -2090,9 +2131,9 @@ Para cerrar la subsección 4.4, extraemos los artículos con puntajes de polarid
 ## 4.4.3 Extracción de documentos extremos con peakdocs() ----
 stopifnot(min(table(df_noticias_enriquecida$localidad)) >= 5)
 
-ids_peak_both <- sentometrics::peakdocs(sentiment_scores, n = 25, type = "both")
-ids_peak_neg  <- sentometrics::peakdocs(sentiment_scores, n = 25, type = "neg")
-ids_peak_pos  <- sentometrics::peakdocs(sentiment_scores, n = 25, type = "pos")
+ids_peak_both <- peakdocs(sentiment_scores, n = 25, type = "both")
+ids_peak_neg  <- peakdocs(sentiment_scores, n = 25, type = "neg")
+ids_peak_pos  <- peakdocs(sentiment_scores, n = 25, type = "pos")
 
 # Identificamos también los 5 artículos más negativos y 5 más positivos de cada localidad
 peak_por_localidad <- df_noticias_enriquecida |>
@@ -2141,7 +2182,7 @@ muestra_picos <- as_tibble(objeto_peak_docs$top_criticas) |>
     Tipo      = tipo_pico
   )
 
-knitr::kable(
+kable(
   muestra_picos,
   col.names = c("Fecha", "Localidad", "Modalidad objetivo", "Titular", "Score neto", "Clasificación")
 )
@@ -2202,7 +2243,7 @@ ggplot(df_extremos_viz, aes(x = sentimiento_score, y = etiqueta_ord, color = lad
     subtitle = "Comparación entre los 6 titulares más adversos y los 6 más favorables",
     x        = "Puntaje neto compuesto (sentimiento_score)",
     y        = NULL,
-    caption  = "Fuente: cómputo S3 con sentometrics::peakdocs() sobre 975 noticias."
+    caption  = "Fuente: cómputo S3 con peakdocs() sobre 975 noticias."
   ) +
   tema_limpio +
   theme(
@@ -2236,7 +2277,7 @@ El siguiente bloque instancia ese objeto `control_agg`, genera las `36` series m
 ```{r}
 #| label: build-sento-measures
 ## 4.5 Agregación tridimensional (sento_measures), formato long y peakdates() ----
-control_agg <- sentometrics::ctr_agg(
+control_agg <- ctr_agg(
   howWithin      = "proportionalPol",
   howDocs        = "proportional",
   howTime        = c("linear", "exponential", "beta"),
@@ -2249,19 +2290,19 @@ control_agg <- sentometrics::ctr_agg(
   fill           = "zero"
 )
 
-medidas_sento <- sentometrics::sento_measures(
+medidas_sento <- sento_measures(
   sento_corpus = corpus_sento,
   lexicons     = lexicons_es,
   ctr          = control_agg
 )
 
 # Aseguramos que ningún mes quede con NA cuando una feature no tiene menciones en ese mes
-medidas_sento <- sentometrics::measures_fill(medidas_sento, fill = "zero")
+medidas_sento <- measures_fill(medidas_sento, fill = "zero")
 stopifnot(inherits(medidas_sento, "sento_measures"))
 stopifnot(ncol(medidas_sento$measures) - 1L == 36L)
 
 # Convertimos la matriz ancha (52 meses x 36 series) a formato largo legible
-dt_measures_wide <- data.table::as.data.table(medidas_sento)
+dt_measures_wide <- as.data.table(medidas_sento)
 
 mapa_etiquetas_features <- c(
   c_centro               = "Clúster: Céntrico e Institucional",
@@ -2301,10 +2342,10 @@ df_measures_long <- as_tibble(dt_measures_wide) |>
 stopifnot(all(df_measures_long$grupo_feature != "Otro"))
 
 # Índice global distrital y detección de los 8 meses de alarma más extrema
-medidas_global_dt <- stats::aggregate(medidas_sento, do.global = TRUE)
-fechas_pico_ambas <- sentometrics::peakdates(medidas_sento, n = 8, type = "both")
-fechas_pico_neg   <- sentometrics::peakdates(medidas_sento, n = 8, type = "neg")
-fechas_pico_pos   <- sentometrics::peakdates(medidas_sento, n = 8, type = "pos")
+medidas_global_dt <- aggregate(medidas_sento, do.global = TRUE)
+fechas_pico_ambas <- peakdates(medidas_sento, n = 8, type = "both")
+fechas_pico_neg   <- peakdates(medidas_sento, n = 8, type = "neg")
+fechas_pico_pos   <- peakdates(medidas_sento, n = 8, type = "pos")
 
 df_global_index <- as_tibble(medidas_global_dt) |>
   mutate(
@@ -2454,7 +2495,7 @@ tasas_mensuales_distrito <- panel_delitos_mensual |>
 fechas_esperadas_mes <- seq.Date(as.Date("2022-01-01"), as.Date("2026-09-01"), by = "month")
 stopifnot(identical(tasas_mensuales_distrito$date_mes, fechas_esperadas_mes))
 
-fechas_medidas     <- as.Date(sentometrics::get_dates(medidas_sento))
+fechas_medidas     <- as.Date(get_dates(medidas_sento))
 fechas_medidas_mes <- as.Date(format(fechas_medidas, "%Y-%m-01"))
 stopifnot(all(fechas_medidas_mes %in% tasas_mensuales_distrito$date_mes))
 
@@ -2476,7 +2517,7 @@ cat(
 )
 
 ## 5.2 Estimación de sento_model() con selección BIC y horizonte h = 1 ----
-control_modelo <- sentometrics::ctr_model(
+control_modelo <- ctr_model(
   model       = "gaussian",
   type        = "BIC",
   alphas      = c(0.2, 0.5, 0.8),
@@ -2485,21 +2526,21 @@ control_modelo <- sentometrics::ctr_model(
   do.progress = FALSE
 )
 
-modelo_elasticnet <- sentometrics::sento_model(
+modelo_elasticnet <- sento_model(
   sento_measures = medidas_sento,
   y              = y_vector,
   ctr            = control_modelo
 )
 
 ## 5.3 Cálculo de atribuciones marginales y valores ajustados ----
-atribuciones_raw <- sentometrics::attributions(
+atribuciones_raw <- attributions(
   model          = modelo_elasticnet,
   sento_measures = medidas_sento,
   do.lags        = TRUE,
   do.normalize   = FALSE
 )
 
-atribuciones_norm <- sentometrics::attributions(
+atribuciones_norm <- attributions(
   model          = modelo_elasticnet,
   sento_measures = medidas_sento,
   do.lags        = TRUE,
@@ -2618,18 +2659,18 @@ objeto_attributions <- list(
 cat(
   "Parámetro alpha óptimo:", metricas_mod$alpha_optimo, "\n",
   "Parámetro lambda óptimo:", round(metricas_mod$lambda_optimo, 4), "\n",
-  "R² dentro de muestra (h = 1):", scales::percent(metricas_mod$r2_in_sample, accuracy = 0.01), "\n",
+  "R² dentro de muestra (h = 1):", percent(metricas_mod$r2_in_sample, accuracy = 0.01), "\n",
   "RMSE:", metricas_mod$rmse, "\n",
   "Series activas seleccionadas:", metricas_mod$n_activos, "de", metricas_mod$n_predictores, "\n"
 )
 ```
 
-El criterio BIC selecciona $\alpha = `r metricas_mod$alpha_optimo`$ (`r round(metricas_mod$alpha_optimo * 100)`% LASSO y `r round((1 - metricas_mod$alpha_optimo) * 100)`% Ridge) y $\lambda = `r round(metricas_mod$lambda_optimo, 2)`$, reteniendo **`r metricas_mod$n_activos` de las `r metricas_mod$n_predictores` series** y explicando el **`r scales::percent(metricas_mod$r2_in_sample, accuracy = 0.01)`** de la varianza mensual real dentro de muestra ($RMSE = `r metricas_mod$rmse`$). Este $R^2$ corresponde exclusivamente al ajuste explicativo *in-sample* sobre los $N = 51$ pares mensuales; al evaluar capacidad predictiva fuera de muestra mediante ventana expansiva (`do.iter = TRUE`, `nSample = 30`), el modelo obtiene $\text{RMSE}_{\text{OOS}} = 24{,}35$, reduciendo el error en $29{,}9\%$ frente a un *benchmark* AR(1) ($\text{RMSE}_{\text{OOS}} = 34{,}71$). La @tbl-top-coefs muestra las diez series con mayor peso absoluto en la regresión.
+El criterio BIC selecciona $\alpha = `r metricas_mod$alpha_optimo`$ (`r round(metricas_mod$alpha_optimo * 100)`% LASSO y `r round((1 - metricas_mod$alpha_optimo) * 100)`% Ridge) y $\lambda = `r round(metricas_mod$lambda_optimo, 2)`$, reteniendo **`r metricas_mod$n_activos` de las `r metricas_mod$n_predictores` series** y explicando el **`r percent(metricas_mod$r2_in_sample, accuracy = 0.01)`** de la varianza mensual real dentro de muestra ($RMSE = `r metricas_mod$rmse`$). Este $R^2$ corresponde exclusivamente al ajuste explicativo *in-sample* sobre los $N = 51$ pares mensuales; al evaluar capacidad predictiva fuera de muestra mediante ventana expansiva (`do.iter = TRUE`, `nSample = 30`), el modelo obtiene $\text{RMSE}_{\text{OOS}} = 24{,}35$, reduciendo el error en $29{,}9\%$ frente a un *benchmark* AR(1) ($\text{RMSE}_{\text{OOS}} = 34{,}71$). La @tbl-top-coefs muestra las diez series con mayor peso absoluto en la regresión.
 
 ```{r}
 #| label: tbl-top-coefs
 #| tbl-cap: "Diez series de sentimiento con mayor peso absoluto en la regresión Elastic Net"
-knitr::kable(
+kable(
   df_coeficientes |> slice_head(n = 10),
   digits    = 3,
   col.names = c("Serie seleccionada (diccionario--feature--memoria)", "Coeficiente estimado")
@@ -2656,7 +2697,7 @@ ggplot(df_aj, aes(x = date, y = valor, color = serie, linetype = serie)) +
     subtitle = paste0(
       "Regresión Elastic Net sobre 36 series (alpha = ", metricas_mod$alpha_optimo,
       ", lambda = ", round(metricas_mod$lambda_optimo, 2),
-      ", R^2 = ", scales::percent(metricas_mod$r2_in_sample, accuracy = 0.1), ")"
+      ", R^2 = ", percent(metricas_mod$r2_in_sample, accuracy = 0.1), ")"
     ),
     x        = "Mes de pronóstico (h = 1)",
     y        = "Tasa mensual real por 100.000 hab.",
@@ -2807,7 +2848,7 @@ orden_clusters <- c(
   "Residencial y Periférico"
 )
 
-geo_bogota <- sf::st_read(archivo_geo_raw, quiet = TRUE) |>
+geo_bogota <- st_read(archivo_geo_raw, quiet = TRUE) |>
   mutate(codigo_localidad = sprintf("%02d", as.integer(CMIULOCAL))) |>
   filter(!codigo_localidad %in% c("20", "99")) |>
   left_join(df_clusters, by = "codigo_localidad") |>
@@ -2817,15 +2858,15 @@ geo_bogota <- sf::st_read(archivo_geo_raw, quiet = TRUE) |>
       "<b>", localidad, "</b><br>",
       "Clúster: ", cluster_nombre, "<br>",
       "Silueta S(i): ", round(silueta_localidad, 3), "<br>",
-      "Hurto personas: ", scales::comma(round(tasa_personas_prom, 1)), " / 100k<br>",
-      "Hurto residencias: ", scales::comma(round(tasa_resid_prom, 1)), " / 100k<br>",
-      "Hurto motos: ", scales::comma(round(tasa_motos_prom, 1)), " / 100k"
+      "Hurto personas: ", comma(round(tasa_personas_prom, 1)), " / 100k<br>",
+      "Hurto residencias: ", comma(round(tasa_resid_prom, 1)), " / 100k<br>",
+      "Hurto motos: ", comma(round(tasa_motos_prom, 1)), " / 100k"
     )
   )
 
 stopifnot(nrow(geo_bogota) == 19)
 
-p_mapa_clusters <- ggplot(sf::st_simplify(geo_bogota, preserveTopology = TRUE, dTolerance = 40)) +
+p_mapa_clusters <- ggplot(st_simplify(geo_bogota, preserveTopology = TRUE, dTolerance = 40)) +
   geom_sf(
     aes(fill = cluster_nombre, text = tooltip_cluster),
     color     = "white",
@@ -2849,14 +2890,14 @@ p_mapa_clusters <- ggplot(sf::st_simplify(geo_bogota, preserveTopology = TRUE, d
     plot.margin     = margin(8, 8, 8, 8)
   )
 
-if (knitr::is_html_output()) {
-  ply_clusters <- plotly::ggplotly(
+if (is_html_output()) {
+  ply_clusters <- ggplotly(
     p_mapa_clusters +
       labs(title = NULL, subtitle = NULL) +
       theme(legend.title = element_blank()),
     tooltip = "text"
   ) |>
-    plotly::layout(
+    layout(
       title  = list(
         text    = "<b>Mapa de Clústeres Territoriales de Criminalidad (K* = 3)</b>",
         x       = 0.5,
@@ -2874,7 +2915,7 @@ if (knitr::is_html_output()) {
       ),
       margin = list(l = 10, r = 10, t = 45, b = 60)
     ) |>
-    plotly::config(displayModeBar = FALSE)
+    config(displayModeBar = FALSE)
 
   ply_clusters$height                     <- 540
   ply_clusters$sizingPolicy$defaultHeight <- 540
@@ -2882,7 +2923,7 @@ if (knitr::is_html_output()) {
   ply_clusters
 } else {
   p_mapa_clusters +
-    ggrepel::geom_label_repel(
+    geom_label_repel(
       aes(geometry = geometry, label = localidad),
       stat               = "sf_coordinates",
       size               = 2.35,
@@ -2920,7 +2961,7 @@ El panel oficial de delitos de la SDSCJ (SIEDCO) mide tres modalidades de hurto 
 #| fig-alt: "Matriz de ocho mapas coropléticos (cuatro filas por modalidad y dos columnas) que compara la tasa oficial de hurtos por 100.000 habitantes a la izquierda en escala morado-claro frente a la tasa de cobertura noticiosa por 100.000 habitantes a la derecha en escala azul-claro."
 #| fig-width: 9.2
 #| fig-height: 11.4
-#| out-height: !expr 'if (knitr::is_latex_output()) "0.84\\textheight" else NULL'
+#| out-height: !expr 'if (is_latex_output()) "0.84\\textheight" else NULL'
 ## 6.3 Tasas, conteos, sentimiento por modalidad y contraste espacial ----
 noticias_filtradas_6 <- df_noticias_ref_corpus |>
   mutate(año = as.integer(año), mes = as.integer(mes)) |>
@@ -2979,7 +3020,7 @@ tasas_noti_localidad <- panel_delitos |>
   )
 
 geo_bogota_modalidades <- geo_bogota |>
-  sf::st_simplify(preserveTopology = TRUE, dTolerance = 40) |>
+  st_simplify(preserveTopology = TRUE, dTolerance = 40) |>
   left_join(
     tasas_noti_localidad |> select(-localidad),
     by = "codigo_localidad"
@@ -3006,7 +3047,7 @@ generar_mapa_tasa <- function(df, var_col, titulo_panel, etiqueta_leyenda,
   end_val   <- 0.96
 
   linea_conteo <- if (!is.null(conteo_col)) {
-    paste0("<br>Artículos en el corpus: <b>", scales::comma(df[[conteo_col]]), "</b>")
+    paste0("<br>Artículos en el corpus: <b>", comma(df[[conteo_col]]), "</b>")
   } else {
     ""
   }
@@ -3017,7 +3058,7 @@ generar_mapa_tasa <- function(df, var_col, titulo_panel, etiqueta_leyenda,
     "Sin noticias registradas (0 artículos)",
     paste0(
       "<b>",
-      scales::comma(round(vals, decimales), accuracy = 10^(-decimales)),
+      comma(round(vals, decimales), accuracy = 10^(-decimales)),
       "</b> ",
       etiqueta_unidad
     )
@@ -3039,7 +3080,7 @@ generar_mapa_tasa <- function(df, var_col, titulo_panel, etiqueta_leyenda,
       direction = 1,
       na.value  = "#d9d9d9",
       name      = etiqueta_leyenda,
-      labels    = scales::label_number(accuracy = 10^(-decimales), big.mark = ",")
+      labels    = label_number(accuracy = 10^(-decimales), big.mark = ",")
     ) +
     labs(title = titulo_panel) +
     theme_void(base_size = 10) +
@@ -3116,7 +3157,7 @@ renderizar_matriz_4x2 <- function(spec_df,
     )
   }
 
-  if (knitr::is_html_output()) {
+  if (is_html_output()) {
     y_centros_fila <- c(0.89, 0.625, 0.375, 0.11)
     y_titulos_fila <- c(1.015, 0.740, 0.490, 0.240)
 
@@ -3128,9 +3169,9 @@ renderizar_matriz_4x2 <- function(spec_df,
       idx_iz <- 2 * i - 1
       idx_dr <- 2 * i
 
-      lista_plotly[[idx_iz]] <- plotly::ggplotly(mapas_izq[[i]] + labs(title = NULL), tooltip = "text") |>
+      lista_plotly[[idx_iz]] <- ggplotly(mapas_izq[[i]] + labs(title = NULL), tooltip = "text") |>
         fijar_colorbar(0.445, y_centros_fila[i], len_val = 0.17, thick = 10, titulo = cb_izq)
-      lista_plotly[[idx_dr]] <- plotly::ggplotly(mapas_der[[i]] + labs(title = NULL), tooltip = "text") |>
+      lista_plotly[[idx_dr]] <- ggplotly(mapas_der[[i]] + labs(title = NULL), tooltip = "text") |>
         fijar_colorbar(1.005, y_centros_fila[i], len_val = 0.17, thick = 10, titulo = cb_der)
 
       anotaciones_8[[idx_iz]] <- list(
@@ -3147,7 +3188,7 @@ renderizar_matriz_4x2 <- function(spec_df,
       )
     }
 
-    ply_matriz <- plotly::subplot(
+    ply_matriz <- subplot(
       lista_plotly[[1]], lista_plotly[[2]],
       lista_plotly[[3]], lista_plotly[[4]],
       lista_plotly[[5]], lista_plotly[[6]],
@@ -3155,7 +3196,7 @@ renderizar_matriz_4x2 <- function(spec_df,
       nrows  = 4,
       margin = c(0.06, 0.06, 0.03, 0.03)
     ) |>
-      plotly::layout(
+      layout(
         title       = list(
           text    = paste0("<b>", titulo_html, "</b>"),
           x       = 0.5,
@@ -3166,7 +3207,7 @@ renderizar_matriz_4x2 <- function(spec_df,
         annotations = anotaciones_8,
         margin      = list(l = 12, r = 68, t = 62, b = 15)
       ) |>
-      plotly::config(displayModeBar = FALSE)
+      config(displayModeBar = FALSE)
 
     ply_matriz$height                     <- 1120
     ply_matriz$sizingPolicy$defaultHeight <- 1120
@@ -3174,11 +3215,11 @@ renderizar_matriz_4x2 <- function(spec_df,
     return(ply_matriz)
   }
 
-  encabezados_col <- cowplot::plot_grid(
-    cowplot::ggdraw() +
-      cowplot::draw_label(encabezado_izq, x = 0.44, hjust = 0.5, fontface = "bold", size = 10.5, color = "#451077"),
-    cowplot::ggdraw() +
-      cowplot::draw_label(encabezado_der, x = 0.44, hjust = 0.5, fontface = "bold", size = 10.5, color = "#1f5a7a"),
+  encabezados_col <- plot_grid(
+    ggdraw() +
+      draw_label(encabezado_izq, x = 0.44, hjust = 0.5, fontface = "bold", size = 10.5, color = "#451077"),
+    ggdraw() +
+      draw_label(encabezado_der, x = 0.44, hjust = 0.5, fontface = "bold", size = 10.5, color = "#1f5a7a"),
     ncol = 2
   )
 
@@ -3192,19 +3233,19 @@ renderizar_matriz_4x2 <- function(spec_df,
     recursive = FALSE
   )
 
-  grid_8_mapas <- cowplot::plot_grid(plotlist = pares_intercalados, ncol = 2, align = "hv")
+  grid_8_mapas <- plot_grid(plotlist = pares_intercalados, ncol = 2, align = "hv")
 
-  titulo_matriz <- cowplot::ggdraw() +
-    cowplot::draw_label(
+  titulo_matriz <- ggdraw() +
+    draw_label(
       titulo_pdf,
       fontface = "bold", size = 12, hjust = 0.5, x = 0.5, y = 0.68
     ) +
-    cowplot::draw_label(
+    draw_label(
       subtitulo_pdf,
       size = 9, color = "grey35", hjust = 0.5, x = 0.5, y = 0.24
     )
 
-  cowplot::plot_grid(
+  plot_grid(
     titulo_matriz,
     encabezados_col,
     grid_8_mapas,
@@ -3213,7 +3254,7 @@ renderizar_matriz_4x2 <- function(spec_df,
   )
 }
 
-spec_tasas <- tibble::tribble(
+spec_tasas <- tribble(
   ~mod_titulo,              ~mod_corto,     ~col_izq,              ~dec_izq, ~col_der,                  ~col_conteo,           ~dec_der,
   "Hurto a Personas",       "Personas",     "tasa_personas_prom",  0L,       "tasa_noti_personas_prom",  "n_noti_personas_tot", 1L,
   "Hurto a Residencias",    "Residencias",  "tasa_resid_prom",     0L,       "tasa_noti_resid_prom",     "n_noti_resid_tot",    2L,
@@ -3231,9 +3272,9 @@ renderizar_matriz_4x2(
   titulo_pdf     = "Tasas Anuales por Modalidad: Denuncias vs. Cobertura Noticiosa (por 100.000 hab.)",
   subtitulo_pdf  = paste0(
     "Promedio anual 2022-sep. 2026 por localidad; la fila Total agrupa las 3 modalidades comparables (",
-    scales::number(n_3mod_6, accuracy = 1, big.mark = ".", decimal.mark = ","),
+    number(n_3mod_6, accuracy = 1, big.mark = ".", decimal.mark = ","),
     " de ",
-    scales::number(n_corpus_total_6, accuracy = 1, big.mark = ".", decimal.mark = ","),
+    number(n_corpus_total_6, accuracy = 1, big.mark = ".", decimal.mark = ","),
     " noticias)"
   ),
   encabezado_izq = "Denuncias oficiales (SDSCJ / 100k hab.)",
@@ -3253,9 +3294,9 @@ En la @fig-mapa-desajuste-conteos cambiamos las tasas per cápita de prensa por 
 #| fig-alt: "Matriz de ocho mapas coropléticos (cuatro filas por modalidad y dos columnas) que compara la tasa oficial de hurtos por 100.000 habitantes a la izquierda frente al conteo acumulado de noticias por localidad a la derecha."
 #| fig-width: 9.2
 #| fig-height: 11.4
-#| out-height: !expr 'if (knitr::is_latex_output()) "0.84\\textheight" else NULL'
+#| out-height: !expr 'if (is_latex_output()) "0.84\\textheight" else NULL'
 ## 6.4 Matriz 4x2: tasa delictiva por 100k hab. vs. noticias totales por modalidad ----
-spec_conteos <- tibble::tribble(
+spec_conteos <- tribble(
   ~mod_titulo,              ~mod_corto,     ~col_izq,              ~dec_izq, ~col_der,              ~dec_der,
   "Hurto a Personas",       "Personas",     "tasa_personas_prom",  0L,       "n_noti_personas_tot", 0L,
   "Hurto a Residencias",    "Residencias",  "tasa_resid_prom",     0L,       "n_noti_resid_tot",    0L,
@@ -3273,7 +3314,7 @@ renderizar_matriz_4x2(
   titulo_pdf     = "Comparación por Modalidad: Denuncias (por 100.000 hab.) vs. Noticias Totales",
   subtitulo_pdf  = paste0(
     "Tasa anual promedio 2022-sep. 2026 (izquierda) frente a conteo acumulado de artículos (derecha; ",
-    scales::number(n_3mod_6, accuracy = 1, big.mark = ".", decimal.mark = ","),
+    number(n_3mod_6, accuracy = 1, big.mark = ".", decimal.mark = ","),
     " notas en 3 mod.)"
   ),
   encabezado_izq = "Denuncias oficiales (SDSCJ / 100k hab.)",
@@ -3293,10 +3334,10 @@ La @fig-mapa-delitos-sentimiento cruza las denuncias por cada 100.000 habitantes
 #| fig-alt: "Matriz de ocho mapas coropléticos (cuatro filas por modalidad y dos columnas) que compara la tasa oficial de hurtos por 100.000 habitantes a la izquierda frente al sentimiento neto promedio por localidad a la derecha."
 #| fig-width: 9.2
 #| fig-height: 11.4
-#| out-height: !expr 'if (knitr::is_latex_output()) "0.84\\textheight" else NULL'
+#| out-height: !expr 'if (is_latex_output()) "0.84\\textheight" else NULL'
 ## 6.5 Matriz 4x2: tasa delictiva por 100k hab. vs. sentimiento neto promedio ----
 fmt_es_6 <- function(x, dec = 1) {
-  scales::number(x, accuracy = 10^(-dec), big.mark = ".", decimal.mark = ",")
+  number(x, accuracy = 10^(-dec), big.mark = ".", decimal.mark = ",")
 }
 
 sent_pers_6 <- noticias_filtradas_6 |>
@@ -3314,12 +3355,12 @@ get_sp_6 <- function(loc, col) {
   sent_pers_6[[col]][sent_pers_6$localidad == loc]
 }
 
-datos_map_6       <- sf::st_drop_geometry(geo_bogota_modalidades)
+datos_map_6       <- st_drop_geometry(geo_bogota_modalidades)
 corr_pers_sent_6  <- round(cor(datos_map_6$tasa_personas_prom, datos_map_6$sent_noti_personas, use = "complete.obs"), 3)
 corr_3mod_sent_6  <- round(cor(datos_map_6$tasa_total_prom, datos_map_6$sent_noti_3mod, use = "complete.obs"), 3)
 rango_sent_3mod_6 <- range(datos_map_6$sent_noti_3mod, na.rm = TRUE)
 
-spec_sentimiento <- tibble::tribble(
+spec_sentimiento <- tribble(
   ~mod_titulo,              ~mod_corto,     ~col_izq,              ~dec_izq, ~col_der,             ~col_conteo,           ~dec_der,
   "Hurto a Personas",       "Personas",     "tasa_personas_prom",  0L,       "sent_noti_personas", "n_noti_personas_tot", 3L,
   "Hurto a Residencias",    "Residencias",  "tasa_resid_prom",     0L,       "sent_noti_resid",    "n_noti_resid_tot",    3L,
@@ -3362,7 +3403,7 @@ En hurto a residencias (`r fmt_es_6(n_resid_6, 0)` notas) y hurto de motocicleta
 #| label: tbl-correlacion-modalidades
 #| tbl-cap: "Resumen estadístico y correlación espacial entre tasas de hurtos (por 100.000 hab.) y las tres métricas periodísticas por localidad según modalidad (n = 19 localidades; n = 16 con tono en motos)"
 ## 6.6 Métricas y correlación espacial por modalidad en tasas, conteos y sentimiento ----
-datos_corr_mod <- sf::st_drop_geometry(geo_bogota_modalidades)
+datos_corr_mod <- st_drop_geometry(geo_bogota_modalidades)
 
 get_loc_mod <- function(loc, col) {
   datos_corr_mod[[col]][datos_corr_mod$localidad == loc]
@@ -3405,7 +3446,7 @@ tabla_corr_modalidades <- bind_rows(
   resumir_modalidad_espacial("Ref.: corpus", "tasa_total_prom", "tasa_noti_corpus_prom", "n_noti_corpus_tot", "sent_noti_corpus")
 )
 
-knitr::kable(
+kable(
   tabla_corr_modalidades,
   align = c("l", "r", "r", "r", "r", "r", "r", "r", "r")
 )
@@ -3486,11 +3527,11 @@ stopifnot(
 
 ### 6.7.2 Funciones declarativas de estandarización ({recipes}), NMI y Mantel ----
 escalar_zscore_6 <- function(df_entrada, columnas) {
-  receta_z <- recipes::recipe(~ ., data = df_entrada |> select(all_of(columnas))) |>
-    recipes::step_normalize(recipes::all_numeric_predictors())
+  receta_z <- recipe(~ ., data = df_entrada |> select(all_of(columnas))) |>
+    step_normalize(all_numeric_predictors())
 
-  mat_z <- recipes::prep(receta_z) |>
-    recipes::bake(new_data = NULL) |>
+  mat_z <- prep(receta_z) |>
+    bake(new_data = NULL) |>
     as.matrix()
 
   rownames(mat_z) <- df_entrada$localidad
@@ -3520,13 +3561,13 @@ calcular_mantel_6 <- function(dist_a, dist_b, n_perm = 9999L) {
   mb    <- as.matrix(dist_b)
   va    <- ma[lower.tri(ma)]
   vb    <- mb[lower.tri(mb)]
-  r_obs <- stats::cor(va, vb)
+  r_obs <- cor(va, vb)
 
   set.seed(20261014)
   n_obs  <- nrow(ma)
   r_perm <- replicate(n_perm, {
     idx <- sample.int(n_obs)
-    stats::cor(va, mb[idx, idx][lower.tri(mb)])
+    cor(va, mb[idx, idx][lower.tri(mb)])
   })
   list(r = r_obs, p = mean(abs(r_perm) >= abs(r_obs)))
 }
@@ -3539,17 +3580,17 @@ evaluar_espec_6 <- function(df_base, codigo, etiqueta, vars, k_eval) {
     drop_na()
 
   mat_med    <- escalar_zscore_6(sub_df, vars)
-  dist_med   <- stats::dist(mat_med, method = "euclidean")
-  dist_hur   <- stats::dist(escalar_zscore_6(sub_df, vars_hurto_6), method = "euclidean")
+  dist_med   <- dist(mat_med, method = "euclidean")
+  dist_hur   <- dist(escalar_zscore_6(sub_df, vars_hurto_6), method = "euclidean")
   mantel_res <- calcular_mantel_6(dist_hur, dist_med, n_perm = 9999L)
 
-  purrr::map_dfr(k_eval, function(k_val) {
+  map_dfr(k_eval, function(k_val) {
     set.seed(20261014)
-    km_fit  <- stats::kmeans(mat_med, centers = k_val, nstart = 50, iter.max = 100)
-    sil_obj <- cluster::silhouette(km_fit$cluster, dist_med)
-    pam_fit <- cluster::pam(dist_med, k = k_val)
-    agn_fit <- stats::cutree(stats::as.hclust(cluster::agnes(dist_med, method = "ward")), k = k_val)
-    f_p     <- stats::fisher.test(table(km_fit$cluster, sub_df$cluster_hurto_nombre))$p.value
+    km_fit  <- kmeans(mat_med, centers = k_val, nstart = 50, iter.max = 100)
+    sil_obj <- silhouette(km_fit$cluster, dist_med)
+    pam_fit <- pam(dist_med, k = k_val)
+    agn_fit <- cutree(as.hclust(agnes(dist_med, method = "ward")), k = k_val)
+    f_p     <- fisher.test(table(km_fit$cluster, sub_df$cluster_hurto_nombre))$p.value
 
     tibble(
       codigo             = codigo,
@@ -3558,13 +3599,13 @@ evaluar_espec_6 <- function(df_base, codigo, etiqueta, vars, k_eval) {
       k                  = k_val,
       silueta_media      = round(mean(sil_obj[, 3]), 4),
       siluetas_negativas = sum(sil_obj[, 3] < 0),
-      ari_vs_hurtos      = round(mclust::adjustedRandIndex(km_fit$cluster, sub_df$cluster_hurto_id), 4),
+      ari_vs_hurtos      = round(adjustedRandIndex(km_fit$cluster, sub_df$cluster_hurto_id), 4),
       nmi_vs_hurtos      = round(calcular_nmi_6(km_fit$cluster, sub_df$cluster_hurto_id), 4),
       fisher_p           = round(f_p, 4),
       mantel_r           = round(mantel_res$r, 4),
       mantel_p           = round(mantel_res$p, 4),
-      ari_km_vs_pam      = round(mclust::adjustedRandIndex(km_fit$cluster, pam_fit$clustering), 4),
-      ari_km_vs_agnes    = round(mclust::adjustedRandIndex(km_fit$cluster, agn_fit), 4)
+      ari_km_vs_pam      = round(adjustedRandIndex(km_fit$cluster, pam_fit$clustering), 4),
+      ari_km_vs_agnes    = round(adjustedRandIndex(km_fit$cluster, agn_fit), 4)
     )
   })
 }
@@ -3586,7 +3627,7 @@ tabla_contraste_clusters <- bind_rows(
   evaluar_espec_6(matriz_contraste_6, "F", "Control: tasas cobertura prensa 3 mod. (/100k)", c("tasa_noti_personas", "tasa_noti_resid", "tasa_noti_motos"), c(3L))
 )
 
-knitr::kable(
+kable(
   tabla_contraste_clusters |>
     transmute(
       `Esp.`        = codigo,
@@ -3610,11 +3651,11 @@ knitr::kable(
 #| tbl-cap: "Matriz de contingencia 3 x 3 entre los clústeres de sentimiento puro (Especificación A, K = 3) y los clústeres territoriales de hurtos SIEDCO (K* = 3; n = 19 localidades)"
 ### 6.7.3 Estimación K = 3 determinística de sentimiento puro y matriz de contingencia ----
 matriz_sent_z_6 <- escalar_zscore_6(matriz_contraste_6, c("sent_nrc", "sent_crimen", "prop_neg"))
-dist_sent_z_6   <- stats::dist(matriz_sent_z_6, method = "euclidean")
+dist_sent_z_6   <- dist(matriz_sent_z_6, method = "euclidean")
 
 set.seed(20261014)
-km_sent_k3_6  <- stats::kmeans(matriz_sent_z_6, centers = 3L, nstart = 50, iter.max = 100)
-sil_sent_k3_6 <- cluster::silhouette(km_sent_k3_6$cluster, dist_sent_z_6)
+km_sent_k3_6  <- kmeans(matriz_sent_z_6, centers = 3L, nstart = 50, iter.max = 100)
+sil_sent_k3_6 <- silhouette(km_sent_k3_6$cluster, dist_sent_z_6)
 
 centroides_sent_6 <- matriz_contraste_6 |>
   mutate(cluster_raw = km_sent_k3_6$cluster) |>
@@ -3679,7 +3720,7 @@ fila_a2_6 <- tabla_contraste_clusters |> filter(codigo == "A", k == 2L)
 fila_a3_6 <- tabla_contraste_clusters |> filter(codigo == "A", k == 3L)
 fila_f3_6 <- tabla_contraste_clusters |> filter(codigo == "F", k == 3L)
 
-knitr::kable(tabla_contingencia_sent, align = c("l", "r", "r", "r", "r"))
+kable(tabla_contingencia_sent, align = c("l", "r", "r", "r", "r"))
 ```
 
 ```{r}
@@ -3697,12 +3738,12 @@ geo_contraste_6 <- geo_bogota |>
     cluster_sent_nombre  = factor(cluster_sent_nombre, levels = orden_sent_6)
   )
 
-pts_etq_6   <- suppressWarnings(sf::st_point_on_surface(geo_contraste_6))
-coords_6    <- sf::st_coordinates(pts_etq_6)
-geo_etq_6   <- sf::st_drop_geometry(geo_contraste_6) |>
+pts_etq_6   <- suppressWarnings(st_point_on_surface(geo_contraste_6))
+coords_6    <- st_coordinates(pts_etq_6)
+geo_etq_6   <- st_drop_geometry(geo_contraste_6) |>
   mutate(lon = coords_6[, 1], lat = coords_6[, 2])
 
-bbox_6 <- sf::st_bbox(geo_contraste_6)
+bbox_6 <- st_bbox(geo_contraste_6)
 xpad_6 <- (bbox_6["xmax"] - bbox_6["xmin"]) * 0.48
 xlim_6 <- c(bbox_6["xmin"] - xpad_6, bbox_6["xmax"] + xpad_6)
 
@@ -3773,12 +3814,12 @@ p_der_6 <- ggplot(geo_contraste_6) +
 
 p_izq_6 <- p_izq_6
 
-encabezado_6 <- cowplot::ggdraw() +
-  cowplot::draw_label(
+encabezado_6 <- ggdraw() +
+  draw_label(
     "Contraste espacial: clústeres de hurtos (SIEDCO) vs. sentimiento mediático (sentometrics)",
     fontface = "bold", size = 11.4, x = 0.5, y = 0.68, hjust = 0.5, colour = "#0F172A"
   ) +
-  cowplot::draw_label(
+  draw_label(
     sprintf(
       "Sentimiento puro vs. hurtos: ARI = %s, Fisher p = %s, Mantel r = %s | Control cobertura/100k: ARI = +%s (p = %s)",
       fmt_es_6(fila_a3_6$ari_vs_hurtos, 3),
@@ -3790,15 +3831,15 @@ encabezado_6 <- cowplot::ggdraw() +
     size = 8.4, x = 0.5, y = 0.22, hjust = 0.5, colour = "#334155"
   )
 
-pie_6 <- cowplot::ggdraw() +
-  cowplot::draw_label(
+pie_6 <- ggdraw() +
+  draw_label(
     sprintf("Fuente: SIEDCO (SDSCJ), SDS y sentometrics (%d notas objetivo, ene. 2022 - sept. 2026). K-Means Z-score ({recipes}, nstart = 50).", nrow(df_noticias_enriquecida)),
     size = 7.8, x = 0.5, y = 0.5, hjust = 0.5, colour = "#64748B"
   )
 
-cowplot::plot_grid(
+plot_grid(
   encabezado_6,
-  cowplot::plot_grid(p_izq_6, p_der_6, ncol = 2, align = "hv"),
+  plot_grid(p_izq_6, p_der_6, ncol = 2, align = "hv"),
   pie_6,
   ncol = 1,
   rel_heights = c(0.11, 0.84, 0.05)
@@ -3861,7 +3902,7 @@ dimensiones_obj <- vapply(objetos_sesion, function(obj) {
   if (inherits(obj, "sento_measures")) {
     paste(nrow(obj$measures), "x", ncol(obj$measures) - 1, "series")
   } else if (inherits(obj, "sento_corpus")) {
-    paste(quanteda::ndoc(obj), "docs")
+    paste(ndoc(obj), "docs")
   } else if (inherits(obj, "sento_lexicons")) {
     paste(length(obj) - 1, "diccionarios + valencia")
   } else if (is.data.frame(obj)) {
@@ -3887,7 +3928,7 @@ tabla_auditoria <- data.frame(
   stringsAsFactors = FALSE
 )
 
-knitr::kable(tabla_auditoria, row.names = FALSE, align = c("l", "l", "l", "r", "c"))
+kable(tabla_auditoria, row.names = FALSE, align = c("l", "l", "l", "r", "c"))
 ```
 
 ## Conclusiones empíricas

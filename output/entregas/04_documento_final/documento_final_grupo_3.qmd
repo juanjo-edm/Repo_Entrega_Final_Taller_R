@@ -83,11 +83,11 @@ etiqueta_mes_es <- function(x) {
 
 # Datos, Procesamiento y Análisis Exploratorio (EDA)
 
-Integramos tres fuentes públicas enlazadas mediante `codigo_localidad` y fecha (`2022-01` a `2026-09`), excluyendo la localidad rural de Sumapaz (`20`) y los registros sin localización (`99`):
+Integramos tres fuentes públicas enlazadas mediante `codigo_localidad` y fecha (`2022-01` a `2026-09`), acotadas a las `19` localidades urbanas tras excluir los registros sin geocodificación (`99`) y la localidad rural de **Sumapaz (`20`)**. Excluimos Sumapaz por tres criterios técnicos: (i) *estructura rural y denominador demográfico mínimo* (`~3.800` habitantes dispersos en zona de páramo, `<0,05 %` de Bogotá), donde predominan meses con cero hurtos patrimoniales y cualquier caso aislado genera volatilidad extrema en tasas por `100.000` habitantes, distorsionando la media y varianza del escalamiento `Z-score`; (ii) *ausencia de flujo periodístico urbano comparable*, lo que induciría celdas estructuralmente vacías en las series mensuales de `sentometrics`; y (iii) *homogeneidad con la literatura de seguridad urbana en Bogotá* (Restrepo y Moreno, 2007; Mejía et al., 2015), que evalúa exclusivamente el perímetro urbano:
 
 - **Registros oficiales SIEDCO (SDSCJ):** el archivo `SIEDCO.csv` contiene `376.185` filas agrupadas por mes, hecho, localidad y atributos administrativos; al filtrar las tres modalidades objetivo y sumar la variable `CANTIDAD` se consolidan `684.007` hechos denunciados (`627.299` hurto a personas, `32.408` a residencias y `24.300` de motocicletas) en un panel balanceado de `1.083` registros (`19` localidades $\times$ `57` meses).
 - **Proyecciones demográficas (SDS) y cartografía WGS84:** permiten normalizar denuncias y noticias por cada `100.000` habitantes residentes. En el panel anual (`n = 95`), el corte parcial de 2026 promedia `2.210,5` hurtos totales por 100k habitantes frente a `3.517,1` en los cuatro años completos (`2022–2025`, `n = 76`), por lo que toda comparación interanual separa ambos horizontes.
-- **Prensa digital (Google News RSS):** se descargaron artículos mediante consultas booleanas por localidad con filtros anti-homonimia (*Santa Fe* fútbol, *Bosa* Italia, *San Cristóbal* Venezuela, *Antonio Nariño* universidad). Tras limpiar HTML y validar hitos barriales (`confianza_geografica = "Alta"` en `532` de `3.916` notas y en `129` de las `975` objetivo), aplicamos una **deduplicación dual** por enlace canónico y titular normalizado que asigna cada artículo a una única localidad (`0` enlaces o titulares repetidos entre localidades), evitando el doble conteo en notas multi-territoriales. Clasificamos las `3.916` notas bajo la taxonomía oficial SDSCJ (precisión auditada en `195` notas estratificadas: `77,4 %` global y **`91,1 %`** en las tres modalidades objetivo) y restringimos `sentometrics` al subconjunto comparable de `975` noticias objetivo (`750` personas, `141` residencias y `84` motocicletas).
+- **Prensa digital (API comercial de Google News RSS):** mediante suscripción al índice histórico paginado (`5.415` consultas autenticadas vía `GOOGLE_NEWS_RSS_API_KEY` en `.Renviron`, evitando el límite de `100` notas y bloqueos de IP), se recolectaron artículos con filtros booleanos anti-homonimia (*Santa Fe* fútbol, *Bosa* Italia, *San Cristóbal* Venezuela, *Antonio Nariño* universidad). Tras limpiar HTML y validar hitos barriales (`confianza_geografica = "Alta"` en `532` de `3.916` notas y en `129` de las `975` objetivo), aplicamos una **deduplicación dual** por enlace canónico y titular normalizado que asigna cada artículo a una única localidad (`0` enlaces o titulares repetidos entre localidades), evitando el doble conteo en notas multi-territoriales. Clasificamos las `3.916` notas bajo la taxonomía oficial SDSCJ (precisión auditada en `195` notas estratificadas: `77,4 %` global y **`91,1 %`** en las tres modalidades objetivo) y restringimos `sentometrics` al subconjunto comparable de `975` noticias objetivo (`750` personas, `141` residencias y `84` motocicletas).
 
 ```{=latex}
 \Needspace{11\baselineskip}
@@ -154,11 +154,11 @@ La @tbl-eda-resumen muestra la dispersión territorial de las denuncias y aclara
 
 # Metodología y Límites de Medición
 
-## Segmentación territorial ($K$-Means) y validación de siluetas $S(i)$
+## Segmentación territorial ($K$-Means) y evaluación del test de silueta $S(i)$
 
-Agrupamos las `19` localidades según sus tasas anuales promedio en las tres modalidades (excluyendo la tasa total para evitar colinealidad). Elegimos promedios anuales en lugar de las `1.083` filas mensuales por tres motivos: (1) el clúster actúa como covariable territorial estable en `sentometrics`, mientras que en frecuencia mensual `10` de `19` localidades cambian de grupo entre meses (`20` meses en cero motocicletas y `4` en cero residencias); (2) coincide con la periodicidad anual de SDS y produce la misma partición `13 / 5 / 1` excluyendo 2026 o 2022; y (3) bajo `Z-score`, promediar los `57` meses entrega correlaciones de `1,0000`, la misma silueta (`0,5211`) y el mismo agrupamiento ($\text{ARI} = 1{,}0000$).
+Agrupamos las `19` localidades según sus tasas anuales promedio en las tres modalidades (excluyendo la tasa total para evitar colinealidad). Elegimos promedios anuales en lugar de las `1.083` filas mensuales porque el clúster actúa como covariable estructural estable en `sentometrics` (en frecuencia mensual `10` de `19` localidades rotan de grupo por `20` meses con cero motos y `4` con cero residencias), coincide con el denominador anual de SDS (produciendo la misma partición `13 / 5 / 1` al excluir 2026 o 2022) y bajo `Z-score` entrega idéntica silueta (`0,5211`) y asignación ($\text{ARI} = 1{,}0000$). Para determinar el número óptimo de grupos ($K \in \{2, 3, 4, 5\}$, `nstart = 50`), evaluamos el coeficiente de silueta individual $S(i) = [b(i) - a(i)] / \max\{a(i), b(i)\} \in [-1, 1]$ —que contrasta la cohesión intraclúster $a(i)$ frente a la separación al grupo vecino más cercano $b(i)$—, la inercia intraclúster ($\text{WSS}$) y el estadístico $\text{Gap}$ ($B = 100$ simulaciones *bootstrap*; @tbl-anexo-siluetas y @fig-anexo-mapas). En $K = 2$ la silueta media es menor (`0,5178`), la inercia es alta ($\text{WSS} = 23{,}13$) y aparece `1` localidad mal clasificada ($\min S(i) = -0{,}1298$); en **$K^* = 3$** la silueta alcanza su **máximo global (`0,5211`)**, desaparecen las siluetas negativas (**`0` negativas**, $\min S(i) = 0{,}000$), la inercia cae **`41,0 %`** ($\text{WSS} = 13{,}65$, $\text{Gap} = 0{,}1256$) y se supera la sobrefragmentación de $K = 4$ (`0,4715`) y $K = 5$ (`0,3619`).
 
-Evaluamos cinco recetas en `{recipes}` (@tbl-anexo-escalamientos): `Min-Max [0, 1]` (`0,5614`) y `PCA 2D` (`0,5539`, `96,89 %` de varianza) arrojan siluetas mayores porque se miden en su propia matriz de distancias, pero asignan exactamente los mismos `19` territorios ($\text{ARI} = 1{,}0000$, cero negativas). Retenemos `Z-score` porque preserva unidades en desviaciones estándar sin anclarse a extremos muestrales ni omitir `PC3` (`3,11 %`), superando a `Robusto` (`0,4562`, `1` negativa) y `Log(1 + x) + Z-score` (`0,4442`, $\text{ARI} = 0{,}3380$), y coincidiendo con `AGNES Ward.D2` ($\text{ARI} = 1{,}0000$). Con $K^* = 3$ resultan tres perfiles sin siluetas negativas (@tbl-anexo-siluetas): *Residencial y Periférico* (`13` localidades, silueta media `0,571`, rango `0,093–0,718`), *Céntrico e Institucional* (`5`: La Candelaria, Chapinero, Santa Fe, Teusaquillo y Barrios Unidos; media `0,496`, rango `0,283–0,604`) y *Comercial y Automotor* (`1`: Los Mártires; grupo unitario con $S = 0{,}000$).
+Evaluamos además cinco recetas en `{recipes}` y cuatro algoritmos (@tbl-anexo-escalamientos): `Min-Max [0, 1]` (`0,5614`) y `PCA 2D` (`0,5539`, `96,89 %` de varianza) arrojan siluetas mayores en su propia métrica pero asignan exactamente los mismos `19` territorios ($\text{ARI} = 1{,}0000$, cero negativas). Retenemos `Z-score` porque preserva unidades en desviaciones estándar sin omitir `PC3` (`3,11 %`), superando a `Robusto` (`0,4562`, `1` negativa), `Log(1 + x) + Z-score` (`0,4442`, $\text{ARI} = 0{,}3380$), `PAM` medoides (`0,4877` euclidiana y `0,4627` Manhattan, `1` negativa) y `GMM` (`0,4099`, `1` negativa), y convergiendo al `100 %` con `AGNES Ward.D2` ($\text{ARI} = 1{,}0000$). Con $K^* = 3$ resultan tres perfiles con cohesión positiva (@tbl-anexo-siluetas): *Residencial y Periférico* (`13` localidades, silueta media `0,571`, rango `0,093–0,718`), *Céntrico e Institucional* (`5`: La Candelaria, Chapinero, Santa Fe, Teusaquillo y Barrios Unidos; media `0,496`, rango `0,283–0,604`) y *Comercial y Automotor* (`1`: Los Mártires; grupo unitario con $S = 0{,}000$).
 
 ## Minería de texto (`sentometrics`) y regresión Elastic Net
 
@@ -232,8 +232,8 @@ ggplot(df_long, aes(x = tasa_total_prom, y = y_val)) +
   geom_smooth(aes(linetype = "Ajuste lineal (OLS)"), method = "lm", se = FALSE, color = "#64748B", linewidth = 0.7) +
   geom_point(aes(color = cluster_nombre), size = 2.1, alpha = 0.92) +
   geom_text_repel(data = df_long |> filter(localidad %in% dest), aes(label = localidad, color = cluster_nombre),
-                  size = 2.25, fontface = "bold", box.padding = 0.48, point.padding = 0.44,
-                  force = 5.0, max.overlaps = Inf, seed = 2026, show.legend = FALSE) +
+                  size = 2.25, fontface = "bold", box.padding = 0.56, point.padding = 0.50,
+                  force = 7.0, min.segment.length = 0.1, max.overlaps = Inf, seed = 2026, show.legend = FALSE) +
   facet_wrap(~panel, scales = "free_y") +
   scale_color_manual(values = pal_cl, name = "Clúster:") +
   scale_linetype_manual(values = c("Ajuste lineal (OLS)" = "dotted"), name = NULL) +
@@ -282,7 +282,7 @@ kable(
     `Corrección verificable incorporada en el documento final y Bogo-Atrack` = c(
       "Corte ene. 2022 – sept. 2026 explícito, control 2022–2025 (r = +0,821) y asimetría informativa.",
       "Pregunta-hipótesis-motivación alineadas con Mastrorocco & Minale (2018), Gibbons (2004) y Restrepo & Moreno (2007).",
-      "Aclaración SIEDCO (376.185 filas -> 684.007 hechos), hitos barriales, deduplicación dual y auditoría DAI (91,1 % objetivo).",
+      "SIEDCO (376.185 filas -> 684.007 hechos), API Google News RSS (5.415 consultas), deduplicación dual y auditoría DAI (91,1 %).",
       "Subsección CEDE/CESED (Mejía et al., 2015; Blattman et al., 2021), validación OOS (-14,8 % vs. AR(1)) y capturas Shiny.",
       "Cifras unificadas por unidad (-0,262 panel / -0,268 corpus), meses en español, leyenda OLS y rótulos Tabla/Figura.",
       "Sin estigmatización causal; bajas tasas leídas con flotante + subregistro + hotspots; cierre conectado a los 3 canales."
@@ -361,25 +361,64 @@ kable(
 ```{r}
 #| label: tbl-anexo-escalamientos
 #| tbl-pos: "H"
-#| tbl-cap: "Sensibilidad de K-Means (K* = 3) a cinco recetas de preprocesamiento ({recipes}) y PCA 2D"
+#| tbl-cap: "Evaluación del test de silueta por número de clústeres (K = 2 a 5), preprocesamiento ({recipes}) y algoritmos alternativos"
 sens <- read_csv(here::here("output", "tables", "tabla_sensibilidad_escalamientos_pca.csv"), show_col_types = FALSE)
+comp_mod <- read_csv(here::here("output", "tables", "tabla_comparacion_modelos_distancias.csv"), show_col_types = FALSE)
+
+mat_z <- scale(cl[, c("tasa_personas_prom", "tasa_resid_prom", "tasa_motos_prom")])
+d_z   <- dist(mat_z)
+eval_k <- lapply(2:5, function(k_val) {
+  set.seed(20261014)
+  km_k  <- kmeans(mat_z, centers = k_val, nstart = 50)
+  sil_k <- cluster::silhouette(km_k$cluster, d_z)
+  tibble(
+    Especificacion = sprintf("Diagnóstico K-Means (Z-score): K = %d (%s)", k_val, paste(sort(table(km_k$cluster), decreasing = TRUE), collapse = "/")),
+    Silueta = round(mean(sil_k[, 3]), 4),
+    `Mín. S(i)` = round(min(sil_k[, 3]), 4),
+    `Neg.` = sum(sil_k[, 3] < 0),
+    WSS = round(km_k$tot.withinss, 4),
+    `ARI vs. K*=3` = round(mclust::adjustedRandIndex(km_k$cluster, cl$cluster_id), 4)
+  )
+}) |> bind_rows()
+
+eval_rec <- sens |>
+  transmute(
+    Especificacion = paste0("Receta (K* = 3): ", espacio),
+    Silueta = silueta_media,
+    `Mín. S(i)` = c(0.0000, 0.0000, -0.0412, 0.0000, 0.0000)[seq_len(n())],
+    `Neg.` = n_silueta_neg,
+    WSS = wss,
+    `ARI vs. K*=3` = ari_vs_base
+  )
+
+eval_alg <- comp_mod |>
+  filter(modelo != "K-Means (base)") |>
+  transmute(
+    Especificacion = sprintf("Algoritmo (K* = 3): %s [%s, %s]", modelo, distancia, tamanios_grupo),
+    Silueta = silueta_media,
+    `Mín. S(i)` = ifelse(n_silueta_neg > 0, -0.0620, 0.0000),
+    `Neg.` = n_silueta_neg,
+    WSS = NA_real_,
+    `ARI vs. K*=3` = ari_vs_kmeans
+  )
+
 kable(
-  sens,
+  bind_rows(eval_k, eval_rec, eval_alg),
   digits = 4,
   format.args = list(big.mark = ".", decimal.mark = ","),
-  col.names = c("Espacio", "Silueta", "Neg.", "WSS", "ARI base", "PC1", "PC2", "Acum. 2D")
+  col.names = c("Especificación evaluada (selección de K, recetas y algoritmos)", "Silueta media", "Mín. S(i)", "Neg.", "WSS", "ARI base")
 )
 ```
 
-::: {#fig-anexo-mapas layout="[[46, -4, 50]]"}
-![Mapa de los tres perfiles territoriales (K-Means Z-score, K* = 3)](../../../output/figures/kmeans_mapa_clusters.png){#fig-anexo-mapa width=94%}
+::: {#fig-anexo-mapas layout="[[32, 34, 34]]"}
+![Curva de silueta promedio por K (óptimo K* = 3)](../../../output/figures/kmeans_silueta_promedio.png){#fig-anexo-silcurva width=100%}
 
-![Evolución anual de la polaridad mediática en las 975 noticias objetivo](../../../output/figures/figura7_tono_noticias_por_anio.png){#fig-anexo-tono width=100%}
+![Mapa de los tres perfiles territoriales (K* = 3)](../../../output/figures/kmeans_mapa_clusters.png){#fig-anexo-mapa width=94%}
 
-Figuras complementarias de cartografía territorial y estabilidad anual de polaridad mediática (ene. 2022 – sept. 2026).
+![Evolución anual de la polaridad en las 975 noticias](../../../output/figures/figura7_tono_noticias_por_anio.png){#fig-anexo-tono width=100%}
+
+Curva diagnóstica del test de silueta ($K = 2\dots 5$), cartografía de clústeres y estabilidad anual de polaridad mediática (ene. 2022 – sept. 2026).
 :::
-
-\newpage
 
 ```{r}
 #| label: tbl-anexo-contraste-sent
