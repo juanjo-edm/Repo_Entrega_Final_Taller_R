@@ -1,6 +1,6 @@
 ---
 title: "Guía de Estudio y Auditoría: Documento de Trabajo Final (Bogo-Atrack)"
-subtitle: "Mapa de 5 páginas + Anexo, OOS vs. AR(1), rúbrica C1–C7 y control numérico · Grupo 3 · MECA"
+subtitle: "Mapa de las 6 páginas autocontenidas, OOS vs. AR(1), rúbrica C1-C7 y control numérico · Grupo 3 · MECA"
 author:
   - "Juan Esteban Carvajal Cruz (202614312)"
   - "Gabriel Arturo Echeverry Castaño (201016705)"
@@ -8,7 +8,7 @@ author:
   - "Sergio Alejandro López Valderrama (202111932)"
   - "Miguelangel Palma Rojas (202621481)"
   - "Olga Lucía Ramírez Contreras (202624900)"
-date: "2026-11-18"
+date: "2026-12-01"
 lang: es
 format:
   pdf:
@@ -51,40 +51,40 @@ execute:
   message: false
 ---
 
-# Propósito y anatomía del Documento Final (`5 + 1` páginas)
+# Propósito y anatomía del Documento Final (`6` páginas autocontenidas)
 
-Esta guía acompaña el estudio y la revisión de [`output/entregas/04_documento_final/documento_final_grupo_3.qmd`](../../entregas/04_documento_final/documento_final_grupo_3.qmd) (compilado en [`documento_final_grupo_3.pdf`](../../entregas/04_documento_final/documento_final_grupo_3.pdf) y sincronizado con paridad completa en [`documento_final_grupo_3.docx`](../../entregas/04_documento_final/documento_final_grupo_3.docx)), correspondiente al **15 %** de la nota final junto con el script replicable y la aplicación Shiny.
+Esta guía acompaña el estudio y la revisión final de [`output/entregas/04_documento_final/documento_final_grupo_3.qmd`](../../entregas/04_documento_final/documento_final_grupo_3.qmd) (compilado en [`documento_final_grupo_3.pdf`](../../entregas/04_documento_final/documento_final_grupo_3.pdf) y sincronizado en [`documento_final_grupo_3.docx`](../../entregas/04_documento_final/documento_final_grupo_3.docx)), correspondiente al cierre de Semana 16 junto con el script replicable (`scripts/master.R`) y la aplicación Shiny (`app/app.R`).
 
-El enunciado fija un límite de **5 páginas de cuerpo principal** sin contar Anexos. El PDF ocupa **5 páginas exactas de cuerpo** y **1 página de Anexos** (`6` en total; el `.docx` ocupa `4` páginas de cuerpo + `1` de Anexos), todos con rótulos en español (`Tabla`/`Figura`, cero inglés) y sincronizados con las correcciones de tildes y validación fuera de muestra (`OOS` vs. `AR(1)`).
+El PDF ocupa **6 páginas exactas y autocontenidas** (sin anexos externos), redactadas en prosa académica limpia con tipografía Charter, rótulos íntegramente en español (`Tabla 1` a `Tabla 4`, `Figura 1` a `Figura 6`), cobertura explícita de los cuatro temas avanzados del curso (*Web Scraping*, *Datos Geoespaciales*, *NLP con `sentometrics`* y *Econometría con Elastic Net y validación OOS vs. `AR(1)`*), arquitectura de `Bogo-Atrack` y trazabilidad completa de retroalimentación (Entrega 1 + Plenaria del 25 de noviembre).
 
-| Página (PDF) | Sección | Elementos clave incluidos | Qué pregunta del lector resuelve |
+| Página (PDF) | Sección | Elementos incluidos | Qué pregunta del lector resuelve |
 | :---: | :--- | :--- | :--- |
-| **1** | **1. Introducción** y **2. Datos (fuentes)** | Pregunta con corte `ene. 2022 – sept. 2026`, coherencia con hipótesis y `3` canales respaldados por literatura (*Mastrorocco & Minale 2018*, *Gibbons 2004*, *Mejía et al. 2015*, *Blattman et al. 2021*, *Restrepo & Moreno 2007*), aclaración `SIEDCO.csv` (`376.185` filas → `684.007` hechos) y deduplicación dual de prensa. | Qué estudiamos, por qué importa económicamente y cómo se limpian y enlazan las fuentes sin doble conteo. |
-| **2** | **Tabla 1, Figura 1** y **3.1 Metodología** | Descriptivos `n = 95` + fila de años completos `2022–2025` (`3.517,1`), unificación de sentimiento (`-0,262`/`-0,268`/`-0,272`), ranking autocontenido con `3` factores (flotante, subregistro y *hotspots*) e inicio de K-Means. | Cómo se distribuyen las denuncias y por qué K-Means opera sobre tasas anuales `Z-score`. |
-| **3** | **3.2–3.3 Metodología** y **4. Resultados (Fig. 2)** | Diseño `sentometrics` (`36 < 51`), subsección dedicada a **concentración intralocal (CEDE/CESED) y subregistro** (personas vs. motos), ajuste Elastic Net con meses en español (`89,75 %` *in-sample*; **OOS `-14,8 %` vs. `AR(1)`**) y hallazgos 1–2 con chequeo `2022–2025` (`r = +0,821`). | Cómo abordamos *hotspots* y subregistro y cómo valida el modelo dentro y fuera de muestra. |
-| **4** | **Figura 3**, **Hallazgos 3–4** y **5. Shiny (texto)** | Panel A vs. B con **leyenda explícita de línea punteada OLS**, motos periféricas (`58,5 %`, $\rho = 0{,}415$), tono ($r = +0{,}421$ personas / `r = +0,360`, `p = 0,130` global), **implicaciones económicas** y arquitectura de `Bogo-Atrack`. | Dónde opera la brecha mediática y qué implica económicamente sin afirmar causalidad no probada. |
-| **5** | **Figura 4 (Shiny)**, **Tabla 2** y **Referencias** | **Capturas reales de `Bogo-Atrack`** (`Panorama` actualizado `-0,262`/`76,3 %` + tabla de siluetas $S(i)$ en `Clusters`), trazabilidad de los **6 ítems** de Entrega 1 y **`10` referencias** completas. | Qué resultados muestra la app Shiny, cómo se integró toda la retroalimentación y soporte bibliográfico. |
-| **6–7** *(Anexo)* | **Anexos** (fuera de las 5 págs.) | `Tabla 3` (correlaciones por modalidad), `Tabla 4` (siluetas), `Tabla 5` (`{recipes}`), mapa `K* = 3`, tono anual, `Tabla 6` y `Figura 6` (contraste `sentometrics` vs. hurtos). | Evidencia cuantitativa y cartográfica complementaria sin sobrecargar el cuerpo principal. |
+| **1** | **1. Introducción** y **2. Datos y Web Scraping** | Pregunta `ene. 2022 - sept. 2026`, control `2022-2025`, 3 canales económicos (*Mastrorocco y Minale 2018*, *Gibbons 2004*, *Mejía et al. 2015*, *Blattman et al. 2021*, *Restrepo y Moreno 2007*), `SIEDCO.csv` (`376.185` filas $\rightarrow$ `684.007` hechos), Sumapaz (`20`) y API Google News RSS (`5.415` consultas, deduplicación dual y auditoría DAI `91,1 %`). | Qué estudiamos, por qué importa económicamente y cómo se recolectan y depuran las fuentes sin doble conteo. |
+| **2** | **2. EDA (cont.): Tabla 1, Figura 1 y Tabla 2** | Descriptivos `n = 95` + fila `2022-2025` (`3.517,1`), escalas de sentimiento (`-0,262` / `-0,268` / `-0,272`), ranking por localidad con 3 mecanismos (población flotante, subregistro y *hotspots*) y correlaciones espaciales por modalidad (`Tabla 2`). | Cómo se distribuyen las denuncias y cómo varían las tasas y correlaciones entre modalidades. |
+| **3** | **3. Metodología Avanzada (3.1 a 3.3) y Tabla 3** | Segmentación $K$-Means `Z-score` ($K^*=3$, silueta `0,5211`, `ARI = 1,000` frente a Min-Max, PCA 2D y AGNES Ward.D2), `sentometrics` (`975` notas, $M=36 < N=51$), Elastic Net OOS vs. `AR(1)` y control de subregistro (personas vs. motos) y cuadras CEDE/CESED. | Cómo justificamos las decisiones metodológicas, la parsimonia temporal y el control de sesgos de medición. |
+| **4** | **4. Resultados Empíricos: Figura 2 y Figura 3** | Ajuste mensual Elastic Net (`89,75 %` *in-sample*; **OOS `-14,8 %` vs. `AR(1)`**: `29,56` vs. `34,71`), contraste tasas per cápita (`r = +0,851`) frente a conteos brutos (`r = -0,147`), motos en 5 periferias (`58,5 %`, $\rho = 0{,}415$) e inicio del análisis de tono. | Qué capacidad predictiva aporta la prensa y dónde aparece la brecha entre tasas relativas y volumen absoluto. |
+| **5** | **Figura 4, Implicaciones y 5. Arquitectura (Figura 5)** | Mapa comparativo en polígonos `sf` WGS84 (clústeres de hurtos vs. sentimiento puro: `ARI = -0,077`, Fisher `p = 1,000`, Mantel `r = +0,016` frente a control per cápita `ARI = +0,352`), implicaciones económicas y diagrama en 3 capas hacia `Bogo-Atrack` (`Figura 5`). | Por qué el tono puro es independiente del delito y cómo desacopla `Bogo-Atrack` el cómputo pesado de la reactividad. |
+| **6** | **Figura 6 (Shiny), Tabla 4 y Referencias** | Vistas reales de `Bogo-Atrack` (`Panorama` + siluetas interactivas $S(i)$ en `Clusters`), `Tabla 4` con trazabilidad verificable de **Entrega 1 + Plenaria (25 nov.)** y **10 referencias** completas en formato APA. | Cómo se exploran dinámicamente los resultados, qué mejoró tras cada evaluación y respaldo bibliográfico. |
 
-# Auditoría frente a la rúbrica oficial (`C1`–`C7`)
+# Auditoría frente a la rúbrica oficial (`C1`-`C7`)
 
-| Criterio (Peso) | Estado actual | Evidencia exacta en el documento |
+| Criterio (Peso) | Estado actual | Evidencia exacta en el documento de 6 páginas |
 | :--- | :--- | :--- |
-| **1. Motivación e Introducción (`15 %`)** | **Blindado** | Pregunta, hipótesis y `3` canales alineados, corte `ene. 2022 – sept. 2026` y `5` referencias económicas verificadas. |
-| **2. Datos y Fuentes (`10 %`)** | **Blindado** | Explica `CANTIDAD` en `SIEDCO.csv`, exclusión de Sumapaz (`20`) y `99`, hitos barriales (`129/975` Alta), auditoría DAI (`91,1 %` objetivo), deduplicación dual (`0` duplicados) y control `2022–2025`. |
-| **3. Estadísticas Descriptivas y EDA (`15 %`)** | **Blindado** | `Tabla 1` con control `2022–2025`, figuras autocontenidas con fuentes, meses en español, leyenda OLS y cero rótulos en inglés. |
-| **4. Metodología y Análisis (`20 %`)** | **Blindado** | K-Means (`ARI = 1` + tabla de siluetas), `sentometrics` con tildes/eñes depuradas (`M = 36 < N = 51`), Elastic Net **in-sample + OOS vs. `AR(1)` (`-14,8 %`)** y subsección `3.3` de *hotspots* y subregistro. |
-| **5. Resultados y Storytelling (`15 %`)** | **Blindado** | Cuatro hallazgos numéricamente auditados, lenguaje prudente sin estigmatización causal y cierre conectado a los `3` canales económicos. |
-| **6. Referencias, Script y Shiny (`10 %`)** | **Blindado** | `10` referencias completas, flujo `scripts/master.R` reproducible (`Grupo 3` estandarizado) y **evidencia visual real de `Bogo-Atrack` (`Figura 4`)** en el cuerpo del informe. |
-| **7. Retroalimentación (`15 %`)** | **Blindado Entrega 1; sumar plenaria 25 nov** | `Tabla 2` documenta los `6` ítems de la Entrega 1; tras la plenaria del 25 de noviembre se añade una fila con las observaciones de Grupo 1 y profesores. |
+| **1. Motivación e Introducción (`15 %`)** | **Blindado** | Pregunta, hipótesis descriptiva y 3 canales económicos alineados con corte `ene. 2022 - sept. 2026` y 5 referencias académicas verificadas. |
+| **2. Datos y Fuentes (`10 %`)** | **Blindado** | Explica `CANTIDAD` en `SIEDCO.csv`, exclusión técnica de Sumapaz (`20`) y `99`, `5.415` consultas paginadas a Google News RSS API, deduplicación dual (`0` repetidos) y auditoría DAI (`91,1 %` objetivo). |
+| **3. Estadísticas Descriptivas y EDA (`15 %`)** | **Blindado** | `Tabla 1` (con control `2022-2025`), `Figura 1` y `Tabla 2` (desglose por modalidad) integradas en la página 2 con fuentes y unidades explícitas. |
+| **4. Metodología y Análisis (`20 %`)** | **Blindado** | `Tabla 3` ($K$-Means `Z-score` + siluetas + robustez `ARI = 1`), `sentometrics` ($M = 36 < N = 51$), Elastic Net **in-sample + OOS vs. `AR(1)` (`-14,8 %`)** y subsección `3.3` de *hotspots* y subregistro. |
+| **5. Resultados y Storytelling (`15 %`)** | **Blindado** | `Figura 2`, `Figura 3` y `Figura 4` (mapa comparativo `sf` WGS84 hurtos vs. tono puro) hiladas con lectura prudente y cierre conectado a los 3 canales económicos. |
+| **6. Referencias, Script y Shiny (`10 %`)** | **Blindado** | `10` referencias completas, diagrama de arquitectura en 3 capas (`Figura 5`, `scripts/master.R` $\rightarrow$ `.rds` $\rightarrow$ `app/app.R`) y vistas reales de `Bogo-Atrack` (`Figura 6`). |
+| **7. Retroalimentación (`15 %`)** | **Blindado (Entrega 1 + Plenaria)** | `Tabla 4` sintetiza tanto los ajustes de Entrega 1 como las mejoras incorporadas tras la plenaria del 25 de noviembre (Sumapaz, API RSS, siluetas y clústeres de sentimiento puro). |
 
-# Control de consistencia numérica (evitar contradicciones en vivo)
+# Control de consistencia numérica
 
 | Magnitud | Dónde aparece | Qué calcula exactamente |
 | :--- | :--- | :--- |
-| **`-0,262` vs. `-0,268` vs. `-0,272`** | Tabla 1 / `Panorama` (`-0,262`), corpus `975` (`-0,268`), Anexo Tabla 3 (`-0,272`) | Media del panel anual `n = 95` (`-0,262`, `76,3 %` neg.), media de los `975` documentos (`-0,268`, `75,4 %` neg.) y media simple de `19` localidades (`-0,272`). |
-| **`89,75 %` (`9,45`) vs. `29,56` (`-14,8 %`)** | Fig. 2, Sec. 4 y Slide 8 | Ajuste *in-sample* (`R² = 89,75 %`, `RMSE = 9,45`, `32/36` series) frente a validación fuera de muestra (`RMSE OOS = 29,56` vs. `34,71` de `AR(1)`, `-14,8 %`). |
-| **`3.255,8` vs. `3.517,1` vs. `2.210,5`** | Tabla 1 y Slide 5 | Media anual `2022–sep. 2026` (`n = 95`), media años completos `2022–2025` (`n = 76`) y media parcial `2026` (`9` meses, `n = 19`). |
-| **`r = +0,851` vs. `+0,821`** | Fig. 3 y Slide 9 | Correlación tasa vs. tasa de noticias en `2022–sep. 2026` (`+0,851`; bruto `-0,147`) y chequeo años completos `2022–2025` (`+0,821`; bruto `-0,062`). |
-| **`376.185` filas vs. `684.007` hechos** | Sec. 2 y Slide 4 | `SIEDCO.csv` contiene `376.185` filas agrupadas; la suma de `CANTIDAD` en las `3` modalidades da `684.007` hechos denunciados. |
-| **`ARI = -0,077` vs. `ARI = +0,352`** | Sec. 4, Anexo Tabla 6 / Fig. 6 y Slide 9 | Clústeres K-Means de sentimiento puro (`K = 3`, silueta `0,335`, cero circularidad) son independientes de hurtos (`p = 1,000`, Mantel `+0,016`); control por tasas de cobertura/100k sí converge (`p = 0,0150`, Mantel `+0,605`). |
+| **`-0,262` vs. `-0,268` vs. `-0,272`** | Tabla 1 / `Panorama` (`-0,262`), Sec. 2 (`-0,268`), Tabla 2 (`-0,272`) | Media del panel anual `n = 95` (`-0,262`, `76,3 %` neg.), media de los `975` documentos (`-0,268`, `75,4 %` neg.) y media simple de `19` localidades (`-0,272`). |
+| **`89,75 %` (`9,45`) vs. `29,56` (`-14,8 %`)** | Fig. 2 y Sec. 4 | Ajuste *in-sample* (`R² = 89,75 %`, `RMSE = 9,45`, `32/36` series) frente a validación fuera de muestra (`RMSE OOS = 29,56` vs. `34,71` de `AR(1)`, `-14,8 %`). |
+| **`3.255,8` vs. `3.517,1` vs. `2.210,5`** | Tabla 1 y Sec. 2 | Media anual `2022-sept. 2026` (`n = 95`), media años completos `2022-2025` (`n = 76`) y media parcial `2026` (`9` meses, `n = 19`). |
+| **`r = +0,851` vs. `+0,821`** | Tabla 2, Fig. 3 y Sec. 4 | Correlación tasa vs. tasa de noticias en `2022-sept. 2026` (`+0,851`; bruto `-0,147`) y control años completos `2022-2025` (`+0,821`; bruto `-0,062`). |
+| **`376.185` filas vs. `684.007` hechos** | Sec. 2 y Fig. 5 | `SIEDCO.csv` contiene `376.185` filas agrupadas; la suma de `CANTIDAD` en las `3` modalidades consolida `684.007` hechos denunciados. |
+| **`ARI = -0,077` vs. `ARI = +0,352`** | Sec. 4, Fig. 4 y Tabla 4 | Clústeres de sentimiento puro (`K = 3`, silueta `0,335`) son independientes de hurtos (`p = 1,000`, Mantel `+0,016`); el control por tasas de cobertura/100k sí converge (`p = 0,015`, Mantel `+0,605`). |

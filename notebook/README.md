@@ -33,7 +33,7 @@ Los documentos evaluativos de Primera Entrega (`01_entrega_1_propuesta_eda.*`, `
 # Compilar la Entrega 1 desde su nueva ruta:
 quarto render output/entregas/01_primera_entrega/01_entrega_1_propuesta_eda.qmd --to pdf
 
-# Compilar plantilla del Documento Final (máx. 5 páginas + Anexos):
+# Compilar Documento Final (PDF autocontenido de 6 páginas):
 quarto render output/entregas/04_documento_final/documento_final_grupo_3.qmd --to pdf
 ```
 

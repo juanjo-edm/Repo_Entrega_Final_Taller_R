@@ -24,7 +24,7 @@ flowchart LR
         E1["01_primera_entrega/\nPropuesta 3 págs + réplica"]
         E2["02_coevaluacion_grupo_1/\nGuion 4 min (mié 18 nov)"]
         E3["03_presentacion_plenaria/\nSlides 15 min (mié 25 nov)"]
-        E4["04_documento_final/\nDoc. máx. 5 págs + Anexos"]
+        E4["04_documento_final/\nDoc. 6 págs. autocontenidas"]
     end
 
     F --> E1
@@ -93,14 +93,13 @@ flowchart LR
 
 ### 4. Documento Final + Script Replicable + Shiny App *(Semana 16 — Entrega escrita por Bloque Neón)*
 
-- [x] **Documento escrito (máximo 5 páginas de cuerpo principal sin contar Anexos):** listo en [`documento_final_grupo_3.qmd`](04_documento_final/documento_final_grupo_3.qmd), [`documento_final_grupo_3.pdf`](04_documento_final/documento_final_grupo_3.pdf) y [`documento_final_grupo_3.docx`](04_documento_final/documento_final_grupo_3.docx). Incluye:
+- [x] **Documento escrito (6 páginas exactas autocontenidas en PDF):** listo en [`documento_final_grupo_3.qmd`](04_documento_final/documento_final_grupo_3.qmd), [`documento_final_grupo_3.pdf`](04_documento_final/documento_final_grupo_3.pdf) y [`documento_final_grupo_3.docx`](04_documento_final/documento_final_grupo_3.docx). Incluye:
   1. **Introducción** (pregunta, hipótesis y motivación económica — **15 %**).
-  2. **Datos** (fuentes, procesamiento, justificación y EDA autocontenido — **10 % + 15 %**).
-  3. **Metodología** (K-Means + `sentometrics` + Elastic Net con justificación de elecciones y alternativas — **20 %**).
-  4. **Resultados y Análisis de Resultados** (hallazgos y *storytelling* coherente — **15 %**).
-  5. **Referencias, Script y Reproducibilidad** (**10 %**).
-  6. **Anexos** (figuras y tablas de `output/` fuera del conteo de 5 páginas).
-- [ ] **Incorporación explícita de retroalimentación (Criterio 7 — 15 %):** incluir un apartado visible que muestre qué cambió tras los **4 comentarios de Entrega 1** y tras las observaciones recibidas en plenaria (**Grupo 1**, **Camilo Ramírez** y **Santiago Neira**).
+  2. **Datos, Web Scraping y EDA** (fuentes, API Google News RSS, depuración y EDA con correlaciones por modalidad — **10 % + 15 %**).
+  3. **Metodología avanzada** ($K$-Means geoespacial + `sentometrics` + Elastic Net con validación OOS y control de subregistro — **20 %**).
+  4. **Resultados y Análisis Espacial** (hallazgos temporales, tasas vs. conteos, motos y mapas comparativos `sf` — **15 %**).
+  5. **Arquitectura Reproducible, `Bogo-Atrack` (Shiny) y Referencias** (**10 %**).
+- [x] **Incorporación explícita de retroalimentación (Criterio 7 — 15 %):** tabla sintética (`Tabla 4`) y secciones dedicadas que documentan las mejoras tras **Entrega 1** y tras la **Plenaria del 25 de noviembre** (Sumapaz, API 5.415 consultas, siluetas $S(i)$ y clústeres de sentimiento puro).
 - [ ] **Script replicable y comentado:** verificar desde una sesión limpia de R que `scripts/master.R` ejecuta toda la secuencia sin errores ni rutas absolutas y produce `data/processed/sentometrics_pipeline.rds` y `data/processed/datos_consolidados_shiny.rds`.
 - [ ] **Aplicación Shiny ejecutable (`Bogo-Atrack`):** comprobar que `shiny::runApp(here::here("app"))` abre las 6 pestañas sin errores y resume de forma autocontenida los resultados del proyecto.
 

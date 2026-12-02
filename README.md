@@ -124,7 +124,7 @@ Repo_Entrega_Final_Taller_R/
 │       ├── 01_primera_entrega/               # Propuesta (QMD/HTML/PDF), copia evaluada y respuestas
 │       ├── 02_coevaluacion_grupo_1/          # Guion y plantilla Word (.docx) de 4 min (mié 18 nov)
 │       ├── 03_presentacion_plenaria/         # Deck PowerPoint (.pptx) y PDF (12 diapositivas · mié 25 nov)
-│       └── 04_documento_final/               # Documento Final Quarto (.qmd/.pdf) y Word (.docx) 5 págs + Anexos
+│       └── 04_documento_final/               # Documento Final Quarto (.qmd/.pdf) y Word (.docx) 6 págs autocontenidas
 │
 ├── scripts/                                  # Código en R
 │   ├── README.md                             # Explicación del pipeline
@@ -170,7 +170,7 @@ Repo_Entrega_Final_Taller_R/
 | **Semana 11 (24 oct)** | **Primera Entrega: Propuesta y EDA (10 %)** | PDF máx. 3 págs (`output/entregas/01_primera_entrega/`) | Pregunta, motivación, datos, plan de análisis, $\ge 2$ gráficos y réplica metodológica al evaluador. |
 | **Mié 18 nov (6:25 p. m.)** | **Co-evaluación al Grupo 1** | Oral 4 min (`02_coevaluacion_grupo_1/`) | Resumen (25 %), $\ge 2$ elogios concretos (25 %), $\ge 2$ mejoras viables (30 %); todos presentes (2 escogidos al azar). |
 | **Mié 25 nov (6:25 p. m.)** | **Presentación Plenaria (Grupo 3)** | `.pptx` 15 min (`03_presentacion_plenaria/`) | Enviar **24 h antes (mar 24 nov, 7:30 p. m.)** al equipo pedagógico y Grupo 1; exponen todos los 6 integrantes. |
-| **Semana 16 / Cierre** | **Documento Final + Script + Shiny (`Bogo-Atrack`)** | Máx. 5 págs + Anexos (`04_documento_final/`) | Informe en `.qmd`/`.pdf` o `.docx`, `scripts/master.R`, `app/app.R` y trazabilidad de retroalimentación (Criterio 7: 15 %). |
+| **Semana 16 / Cierre** | **Documento Final + Script + Shiny (`Bogo-Atrack`)** | 6 págs. autocontenidas (`04_documento_final/`) | Informe en `.qmd`/`.pdf` o `.docx`, `scripts/master.R`, `app/app.R` y trazabilidad de retroalimentación (Criterio 7: 15 %). |
 
 ---
 
@@ -201,7 +201,7 @@ source(here::here("scripts", "master.R"))
 # Primera Entrega (PDF académico):
 quarto render output/entregas/01_primera_entrega/01_entrega_1_propuesta_eda.qmd --to pdf
 
-# Plantilla Documento Final (PDF máx. 5 págs + Anexos):
+# Documento Final (PDF autocontenido de 6 páginas):
 quarto render output/entregas/04_documento_final/documento_final_grupo_3.qmd --to pdf
 
 # Cuaderno metodológico integral (HTML y PDF):

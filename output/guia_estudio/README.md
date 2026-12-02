@@ -12,7 +12,7 @@ output/guia_estudio/
 │   ├── 02_guia_estudio_presentacion_plenaria.qmd                 # Libreto de 15 min (6 integrantes) y rúbrica v2
 │   └── 02_guia_estudio_presentacion_plenaria.pdf
 ├── 03_documento_final/
-│   ├── 03_guia_estudio_documento_final.qmd                       # Anatomía del doc (5 págs. + 2 Anexos), rúbrica C1–C7 y cifras
+│   ├── 03_guia_estudio_documento_final.qmd                       # Anatomía del doc (6 págs. autocontenidas), rúbrica C1–C7 y cifras
 │   └── 03_guia_estudio_documento_final.pdf
 └── 04_aplicacion_shiny/
     ├── arquitectura_bogo_atrack_shiny.md                         # Arquitectura describe-design con diagramas Mermaid
@@ -28,7 +28,7 @@ output/guia_estudio/
 | :--- | :--- | :--- |
 | [**`01_metodologia_sustentacion/`**](01_metodologia_sustentacion/) | [`01_guia_estudio_metodologia_sustentacion.pdf`](01_metodologia_sustentacion/01_guia_estudio_metodologia_sustentacion.pdf) ([`.qmd`](01_metodologia_sustentacion/01_guia_estudio_metodologia_sustentacion.qmd)) | Fórmulas exactas (`K-Means`, `proportionalPol`, `Elastic Net`), tablas de sensibilidad (`{recipes}`, `AGNES`, `PAM`, `GMM`), límites *in-sample* / causalidad, trazabilidad código ↔ modelo y **21 preguntas de defensa**. |
 | [**`02_presentacion_plenaria/`**](02_presentacion_plenaria/) | [`02_guia_estudio_presentacion_plenaria.pdf`](02_presentacion_plenaria/02_guia_estudio_presentacion_plenaria.pdf) ([`.qmd`](02_presentacion_plenaria/02_guia_estudio_presentacion_plenaria.qmd)) | Reglas con penalización de la **Rúbrica v2**, libreto hablado minuto a minuto de los **6 integrantes (`2:30` c/u)** sobre las `12` diapositivas y recordatorio de co-evaluación al Grupo 1. |
-| [**`03_documento_final/`**](03_documento_final/) | [`03_guia_estudio_documento_final.pdf`](03_documento_final/03_guia_estudio_documento_final.pdf) ([`.qmd`](03_documento_final/03_guia_estudio_documento_final.qmd)) | Mapa página por página de `documento_final_grupo_3.pdf` (`5` págs. cuerpo + `2` Anexos), checklist frente a criterios **`C1–C7`**, trazabilidad de Entrega 1 y tabla de consistencia numérica. |
+| [**`03_documento_final/`**](03_documento_final/) | [`03_guia_estudio_documento_final.pdf`](03_documento_final/03_guia_estudio_documento_final.pdf) ([`.qmd`](03_documento_final/03_guia_estudio_documento_final.qmd)) | Mapa página por página de `documento_final_grupo_3.pdf` (`6` págs. autocontenidas), checklist frente a criterios **`C1–C7`**, trazabilidad de Entrega 1 + Plenaria y tabla de consistencia numérica. |
 | [**`04_aplicacion_shiny/`**](04_aplicacion_shiny/) | [`arquitectura_bogo_atrack_shiny.md`](04_aplicacion_shiny/arquitectura_bogo_atrack_shiny.md) · [`04_guia_estudio_bogo_atrack_shiny.pdf`](04_aplicacion_shiny/04_guia_estudio_bogo_atrack_shiny.pdf) ([`.qmd`](04_aplicacion_shiny/04_guia_estudio_bogo_atrack_shiny.qmd)) | Arquitectura técnica de `Bogo-Atrack` (diagramas Mermaid, reactivos con `bindCache()`, paleta ámbar vs. azul), guía de las `6` pestañas, demo cronometrado en `60 s` y `8` Q&A sobre `app/app.R`. |
 
 ---
