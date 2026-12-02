@@ -47,6 +47,7 @@ flowchart LR
 | [**`02_coevaluacion_grupo_1/`**](02_coevaluacion_grupo_1/) | **Sesión 1 (mié 18 nov, 6:25 p. m.)** | [`guia_coevaluacion_grupo_1.md`](02_coevaluacion_grupo_1/guia_coevaluacion_grupo_1.md) y [`plantilla_coevaluacion_grupo_1.docx`](02_coevaluacion_grupo_1/plantilla_coevaluacion_grupo_1.docx). |
 | [**`03_presentacion_plenaria/`**](03_presentacion_plenaria/) | **Sesión 2 (mié 25 nov, 6:25 p. m.)** | [`presentacion_grupo_3.pptx`](03_presentacion_plenaria/presentacion_grupo_3.pptx) y respaldo [`presentacion_grupo_3.pdf`](03_presentacion_plenaria/presentacion_grupo_3.pdf) (`12` diapositivas + notas con reparto de 15 min). |
 | [**`04_documento_final/`**](04_documento_final/) | **Semana 16 (Documento + Script + Shiny)** | [`documento_final_grupo_3.qmd`](04_documento_final/documento_final_grupo_3.qmd), [`documento_final_grupo_3.pdf`](04_documento_final/documento_final_grupo_3.pdf) y [`documento_final_grupo_3.docx`](04_documento_final/documento_final_grupo_3.docx). |
+| [**`Entrega_Final_Grupo_3_Bogo_Atrack.zip`**](Entrega_Final_Grupo_3_Bogo_Atrack.zip) | **Paquete consolidado listo para envío** | Archivo `.zip` autocontenido (`91` archivos: documento final en `.pdf`/`.docx`/`.qmd`, `scripts/master.R` + módulos, `app/app.R`, `data/` cruda y procesada, figuras, tablas y presentación). |
 
 ---
 
