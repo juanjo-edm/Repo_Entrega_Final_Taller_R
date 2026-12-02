@@ -40,9 +40,9 @@ flowchart TD
 ### Orden de Ejecución:
 
 1. **Ingesta de Fuentes Externas ([`scripts/01_ingesta/`](01_ingesta/README.md)):**
-   * [`01_delitos/descarga_delitos_sdscj.R`](01_ingesta/01_delitos/descarga_delitos_sdscj.R): Ingesta de la capa cartográfica y delictiva oficial SDSCJ (`data/raw/delitos/localidades_bogota_raw.geojson`).
+   * [`01_delitos/descarga_delitos_sdscj.R`](01_ingesta/01_delitos/descarga_delitos_sdscj.R): Ingesta de microdatos mensuales `SIEDCO.csv` (`376.185` registros) y capa cartográfica oficial SDSCJ (`data/raw/delitos/localidades_bogota_raw.geojson`).
    * [`02_poblacion/descarga_poblacion_sds.R`](01_ingesta/02_poblacion/descarga_poblacion_sds.R): Ingesta de proyecciones demográficas de la Secretaría Distrital de Salud (`data/raw/poblacion/poblacion_localidades_raw.parquet`).
-   * [`03_noticias/scraping_google_news.R`](01_ingesta/03_noticias/scraping_google_news.R): Ingesta y consolidación de prensa digital vía Google News RSS (`data/raw/noticias/noticias_google_news_consolidado.parquet`).
+   * [`03_noticias/scraping_google_news.R`](01_ingesta/03_noticias/scraping_google_news.R): Ingesta autenticada vía **API Comercial de Google News RSS** (`GOOGLE_NEWS_RSS_API_KEY` desde `.Renviron`, `archive=true`, `5.415` consultas, doble capa anti-homonimia y snapshot local reproducible en `data/raw/noticias/noticias_google_news_consolidado.parquet`).
 
 2. **Procesamiento y Transformación ([`scripts/02_procesamiento/`](02_procesamiento/README.md)):**
    * [`01_delitos/procesamiento_delitos.R`](02_procesamiento/01_delitos/procesamiento_delitos.R): Estructuración del panel mensual de delitos SIEDCO 2022–sep. 2026 (`data/processed/01_delitos/delitos_localidad_mensual.parquet`, `1.083` filas).

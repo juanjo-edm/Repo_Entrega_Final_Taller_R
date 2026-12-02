@@ -124,15 +124,16 @@ Repo_Entrega_Final_Taller_R/
 │       ├── 01_primera_entrega/               # Propuesta (QMD/HTML/PDF), copia evaluada y respuestas
 │       ├── 02_coevaluacion_grupo_1/          # Guion y plantilla Word (.docx) de 4 min (mié 18 nov)
 │       ├── 03_presentacion_plenaria/         # Deck PowerPoint (.pptx) y PDF (12 diapositivas · mié 25 nov)
-│       └── 04_documento_final/               # Documento Final Quarto (.qmd/.pdf) y Word (.docx) 6 págs autocontenidas
+│       ├── 04_documento_final/               # Documento Final Quarto (.qmd/.pdf) y Word (.docx) 6 págs autocontenidas
+│       └── Entrega_Final_Grupo_3_Bogo_Atrack.zip # Paquete final para evaluador (4 subcarpetas · 107 archivos)
 │
 ├── scripts/                                  # Código en R
 │   ├── README.md                             # Explicación del pipeline
 │   ├── master.R                              # Orquestador reproducible de punta a punta
 │   ├── 01_ingesta/                           # Exclusivo para descarga de datos crudos
-│   │   ├── 01_delitos/                       # Ingesta de delitos oficiales (SDSCJ)
+│   │   ├── 01_delitos/                       # Ingesta de microdatos SIEDCO y cartografía oficial (SDSCJ)
 │   │   ├── 02_poblacion/                     # Ingesta de proyecciones demográficas (SDS)
-│   │   └── 03_noticias/                      # Ingesta y scraping de prensa (Google News RSS)
+│   │   └── 03_noticias/                      # Ingesta vía API Comercial de Google News RSS (.Renviron + snapshot)
 │   ├── 02_procesamiento/                     # Transformación de datos raw a processed
 │   │   ├── 01_delitos/                       # Procesamiento de delitos SIEDCO
 │   │   ├── 02_poblacion/                     # Procesamiento demográfico y cálculo mensual de tasas
@@ -146,7 +147,7 @@ Repo_Entrega_Final_Taller_R/
 ├── notebook/                                 # Cuadernos metodológicos en Quarto
 │   ├── README.md                             # Instrucciones para compilar y guía de cuadernos
 │   └── metodologia/                          # Cuadernos metodológicos y guías de código (guías de estudio en output/guia_estudio/)
-│       ├── 02_modelado_clustering_sentometrics.* # Tasas, clustering K-means y Sentometrics (QMD, HTML, PDF)
+│       ├── 02_modelado_clustering_sentometrics.* # Cuaderno reproducible completo (ingesta, procesamiento, K-means y Sentometrics en QMD/HTML/PDF)
 │       └── instrucciones_codigo/             # Guías línea a línea en PDF (03 a 07) y fuentes en qmd/
 │           ├── 03_ingesta_tasas_poblacion.pdf
 │           ├── 04_modelo_kmeans_clusters.pdf

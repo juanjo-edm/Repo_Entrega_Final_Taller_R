@@ -56,9 +56,9 @@ flowchart LR
 
 | Submódulo | Fuente Oficial / Motor | Archivo de Salida en `data/raw/` | Formato | Cobertura Temporal |
 | :--- | :--- | :--- | :---: | :---: |
-| [**`01_delitos/`**](01_delitos/README.md) | Secretaría de Seguridad (SDSCJ / SIEDCO) | `delitos/localidades_bogota_raw.geojson` | GeoJSON vectorial | 2018–2026 (Corte a Septiembre) |
+| [**`01_delitos/`**](01_delitos/README.md) | Secretaría de Seguridad (SDSCJ / SIEDCO) | `delitos/SIEDCO.csv` y `localidades_bogota_raw.geojson` | CSV mensual + GeoJSON | 2022–2026 (Corte a Septiembre) |
 | [**`02_poblacion/`**](02_poblacion/README.md) | Secretaría de Salud (SDS) | `poblacion/poblacion_localidades_raw.parquet` | Apache Parquet | 2005–2035 (Proyecciones oficiales) |
-| [**`03_noticias/`**](03_noticias/README.md) | Google News RSS (Prensa Nacional/Local) | `noticias/noticias_google_news_consolidado.parquet` | Apache Parquet / RDS | 2022-01-01 a 2026-09-30 (3.916 noticias) |
+| [**`03_noticias/`**](03_noticias/README.md) | API Comercial de Google News RSS (`.Renviron` + snapshot) | `noticias/noticias_google_news_consolidado.parquet` | Apache Parquet / RDS | 2022-01-01 a 2026-09-30 (3.916 noticias) |
 
 ---
 

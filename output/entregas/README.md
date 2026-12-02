@@ -47,7 +47,7 @@ flowchart LR
 | [**`02_coevaluacion_grupo_1/`**](02_coevaluacion_grupo_1/) | **Sesión 1 (mié 18 nov, 6:25 p. m.)** | [`guia_coevaluacion_grupo_1.md`](02_coevaluacion_grupo_1/guia_coevaluacion_grupo_1.md) y [`plantilla_coevaluacion_grupo_1.docx`](02_coevaluacion_grupo_1/plantilla_coevaluacion_grupo_1.docx). |
 | [**`03_presentacion_plenaria/`**](03_presentacion_plenaria/) | **Sesión 2 (mié 25 nov, 6:25 p. m.)** | [`presentacion_grupo_3.pptx`](03_presentacion_plenaria/presentacion_grupo_3.pptx) y respaldo [`presentacion_grupo_3.pdf`](03_presentacion_plenaria/presentacion_grupo_3.pdf) (`12` diapositivas + notas con reparto de 15 min). |
 | [**`04_documento_final/`**](04_documento_final/) | **Semana 16 (Documento + Script + Shiny)** | [`documento_final_grupo_3.qmd`](04_documento_final/documento_final_grupo_3.qmd), [`documento_final_grupo_3.pdf`](04_documento_final/documento_final_grupo_3.pdf) y [`documento_final_grupo_3.docx`](04_documento_final/documento_final_grupo_3.docx). |
-| [**`Entrega_Final_Grupo_3_Bogo_Atrack.zip`**](Entrega_Final_Grupo_3_Bogo_Atrack.zip) | **Paquete consolidado listo para envío** | Archivo `.zip` autocontenido (`91` archivos: documento final en `.pdf`/`.docx`/`.qmd`, `scripts/master.R` + módulos, `app/app.R`, `data/` cruda y procesada, figuras, tablas y presentación). |
+| [**`Entrega_Final_Grupo_3_Bogo_Atrack.zip`**](Entrega_Final_Grupo_3_Bogo_Atrack.zip) | **Paquete consolidado listo para envío** | Archivo `.zip` organizado en **4 subcarpetas** (`107` archivos, `39,69 MB`): `01_Documento_Final/` (`.pdf`/`.docx`/`.qmd`), `02_Cuaderno_Reproducible_y_Scripts/` (cuaderno `.html`/`.pdf`/`.qmd` + `scripts/` + `data/`), `03_App_Shiny_Bogo_Atrack/` (`Bogo_Atrack_Shiny.Rproj` + `app.R` + `.rds`) y `04_Soportes_y_Documentacion/` (presentación, figuras, tablas, diccionarios y referencias). |
 
 ---
 
@@ -101,8 +101,8 @@ flowchart LR
   4. **Resultados y Análisis Espacial** (hallazgos temporales, tasas vs. conteos, motos y mapas comparativos `sf` — **15 %**).
   5. **Arquitectura Reproducible, `Bogo-Atrack` (Shiny) y Referencias** (**10 %**).
 - [x] **Incorporación explícita de retroalimentación (Criterio 7 — 15 %):** tabla sintética (`Tabla 4`) y secciones dedicadas que documentan las mejoras tras **Entrega 1** y tras la **Plenaria del 25 de noviembre** (Sumapaz, API 5.415 consultas, siluetas $S(i)$ y clústeres de sentimiento puro).
-- [ ] **Script replicable y comentado:** verificar desde una sesión limpia de R que `scripts/master.R` ejecuta toda la secuencia sin errores ni rutas absolutas y produce `data/processed/sentometrics_pipeline.rds` y `data/processed/datos_consolidados_shiny.rds`.
-- [ ] **Aplicación Shiny ejecutable (`Bogo-Atrack`):** comprobar que `shiny::runApp(here::here("app"))` abre las 6 pestañas sin errores y resume de forma autocontenida los resultados del proyecto.
+- [x] **Script replicable y comentado:** verificado desde sesión limpia que `scripts/master.R` y el cuaderno maestro `02_modelado_clustering_sentometrics.qmd` ejecutan toda la secuencia sin errores ni rutas absolutas y producen `data/processed/sentometrics_pipeline.rds` y `data/processed/datos_consolidados_shiny.rds`.
+- [x] **Aplicación Shiny ejecutable (`Bogo-Atrack`):** verificado directamente desde el `.zip` (`03_App_Shiny_Bogo_Atrack/Bogo_Atrack_Shiny.Rproj`) que `shiny::runApp()` carga las 6 pestañas sin errores.
 
 ---
 
